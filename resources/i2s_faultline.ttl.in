@@ -90,7 +90,7 @@ Turn up Gain and the spikes grow out of your loudest playing first. Once they ar
 		rdfs:comment "How spikes come in over the first 6 dB of Gain. No difference above that.";
 		lv2:default 1;
 		lv2:minimum 0;
-		lv2:maximum 2;
+		lv2:maximum 8;
 		lv2:portProperty lv2:integer, lv2:enumeration;
 		lv2:scalePoint [
 			rdfs:label "Gate Opens";
@@ -101,5 +101,23 @@ Turn up Gain and the spikes grow out of your loudest playing first. Once they ar
 		], [
 			rdfs:label "Tips Inward";
 			rdf:value 2;
+		], [
+			rdfs:label "Pick Attack";
+			rdf:value 3;
+		], [
+			rdfs:label "Steepest First";
+			rdf:value 4;
+		], [
+			rdfs:label "Top of the Phrase";
+			rdf:value 5;
+		], [
+			rdfs:label "Loaded Dice";
+			rdf:value 6;
+		], [
+			rdfs:label "Countdown";
+			rdf:value 7;
+		], [
+			rdfs:label "Bursts";
+			rdf:value 8;
 		];
 	].

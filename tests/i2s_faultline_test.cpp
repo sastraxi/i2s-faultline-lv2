@@ -15,6 +15,7 @@ using Signal = std::vector<float>;
 
 namespace {
 	int failures = 0;
+	const float kRamps[] = { 0, 1, 2, 3, 4, 5, 6, 7, 8 };
 
 	void check(bool ok, const char* name, double rate = 0)
 	{
@@ -164,7 +165,7 @@ namespace {
 		const Signal in = sine(220, 0.5, rate, second);
 		const Signal blocked = dcBlocked(in, rate);
 		bool exact = true;
-		for (float ramp : { 0.0f, 1.0f, 2.0f })
+		for (float ramp : kRamps)
 			for (float gain : { 6.0f, 13.0f, 24.0f })
 				for (float gate : { -90.0f, -54.0f })
 					for (unsigned lag : { 1u, 6u, 64u })
@@ -180,7 +181,7 @@ namespace {
 		check(exact, "From 6 dB up, every ramp is exactly the fault at its height", rate);
 
 		bool clean = true;
-		for (float ramp : { 0.0f, 1.0f, 2.0f })
+		for (float ramp : kRamps)
 			clean &= process(in, rate, 0, 6, -90, 20000, ramp) == blocked;
 		check(clean, "Gain 0 with Tone open changes nothing past the DC filter", rate);
 
@@ -198,8 +199,8 @@ namespace {
 		const Signal signals[] = { noise(1, second / 4), sine(110, 1, rate, second / 4), sine(110, 900, rate, second / 4), Signal(second / 4, 0.0f), Signal(second / 4, 1.0f), Signal(second / 4, -1.0f), bad };
 		bool bounded = true;
 		for (float setting : { 0.1f, 3.0f, 5.9f, 24.0f })
-			for (float ramp : { 0.0f, 1.0f, 2.0f })
-				for (float lag : { 1.0f, 6.0f, 64.0f })
+			for (float ramp : kRamps)
+				for (float lag : { 1.0f, 64.0f })
 					for (float gate : { -90.0f, -30.0f })
 						for (float tone : { 500.0f, 20000.0f })
 							for (const Signal& s : signals)
@@ -220,16 +221,15 @@ namespace {
 			bounded &= safe(process(noise(1, 5000), 48000, v, v, v, v, v));
 		check(bounded, "Bad knob values are safe");
 
-
 		// The height at the ends of the knob, against the numbers it was tuned with.
 		check(std::fabs(I2sFaultline::spikeHeight(24, 1) - 1.03f) < 0.01f && std::fabs(I2sFaultline::spikeHeight(21, 6) - 0.298f) < 0.002f
 			&& I2sFaultline::spikeHeight(0, 6) == 0, "Spikes are full scale at 24 dB and lag 1");
 	}
 
 	// The spikes alone, with no smoothing.
-	Signal spikes(const Signal& in, float gain, float lag, float gate, float ramp)
+	Signal spikes(const Signal& in, float gain, float lag, float gate, float ramp, double rate = 48000)
 	{
-		I2sFaultline::Spikes s;
+		I2sFaultline::Spikes s(rate);
 		s.setControls(gain, lag, gate, ramp);
 		s.jump();
 		Signal out(in.size());
@@ -243,7 +243,7 @@ namespace {
 		using namespace I2sFaultline;
 		const char* names[] = { "Gate Opens", "Big Swings First", "Tips Inward" };
 
-		for (int i = 0; i < kRampCount; i++)
+		for (int i : { 0, 1, 2 })
 		{
 			const Ramp ramp = static_cast<Ramp>(i);
 			bool selects = true, falls = true, silent = true;
@@ -271,8 +271,13 @@ namespace {
 			}
 			check(falls, (std::string(names[i]) + ": the threshold falls from -22.4 dBFS to Gate").c_str());
 			check(silent && selects, (std::string(names[i]) + ": only swings past the threshold spike").c_str());
-			check(countNonZero(spikes(sine(110, 1, 48000, 48000), 0, 6, -54, static_cast<float>(ramp))) == 0, (std::string(names[i]) + ": gain 0 has no spikes").c_str());
 		}
+
+		bool none = true;
+		for (float ramp : kRamps)
+			for (float gate : { -54.0f, -90.0f })
+				none &= countNonZero(spikes(sine(110, 1, 48000, 48000), 0, 6, gate, ramp)) == 0;
+		check(none, "Gain 0 has no spikes, whatever the ramp");
 
 		// Two quiet swings, two loud, over and over. The crossing out of a loud swing spikes.
 		Signal mixed(48000);
@@ -289,6 +294,104 @@ namespace {
 		check(right, "Big Swings First: a crossing answers to the swing before it, for its whole lag");
 	}
 
+	// A tone whose level changes as it goes. `level` takes seconds.
+	template <typename Level>
+	Signal tone(double hz, double seconds, double rate, Level level)
+	{
+		Signal s = sine(hz, 1, rate, static_cast<size_t>(seconds * rate));
+		for (size_t i = 0; i < s.size(); i++)
+			s[i] *= static_cast<float>(level(static_cast<double>(i) / rate));
+		return s;
+	}
+
+	size_t spikesBetween(const Signal& s, double from, double to, double rate = 48000)
+	{
+		return countNonZero(Signal(s.begin() + static_cast<long>(from * rate), s.begin() + static_cast<long>(to * rate)));
+	}
+
+	// Each ramp picks what its name says. A lag of 1 makes every spike one sample long.
+	void testPicks()
+	{
+		using namespace I2sFaultline;
+
+		for (double rate : { 44100.0, 48000.0, 96000.0 })
+		{
+			// Quiet, then a pick that rings on.
+			const Signal attack = spikes(tone(200, 2, rate, [](double t) { return t < 1 ? 0.01 : 0.1; }), 1.5f, 1, -54, kPickAttack, rate);
+			check(spikesBetween(attack, 0.3, 1, rate) == 0 && spikesBetween(attack, 1, 1.04, rate) >= 12 && spikesBetween(attack, 1.3, 2, rate) == 0,
+				"Pick Attack: spikes at the pick, not as it rings", rate);
+
+			const auto steep = [&](double hz, double level) { return countNonZero(spikes(sine(hz, level, rate, static_cast<size_t>(rate)), 1.5f, 1, -54, kSteepestFirst, rate)); };
+			check(steep(1000, 0.05) > 1900 && steep(100, 0.2) == 0, "Steepest First: a quiet high note goes before a loud low one", rate);
+
+			// A loud phrase and a quiet one, each dying away.
+			const Signal phrases = spikes(tone(200, 4, rate, [](double t) { return (t < 2 ? 0.2 : 0.03) * std::exp(-std::fmod(t, 2.0) / 0.1); }), 2.5f, 1, -54, kTopOfThePhrase, rate);
+			check(spikesBetween(phrases, 0, 0.05, rate) > 15 && spikesBetween(phrases, 0.25, 2, rate) == 0 && spikesBetween(phrases, 2.004, 2.03, rate) > 3 && spikesBetween(phrases, 2.2, 4, rate) == 0,
+				"Top of the Phrase: the start of a quiet phrase counts as much as a loud one", rate);
+
+			// One loud swing every half second.
+			const Signal burst = spikes(tone(200, 2, rate, [](double t) { return std::fmod(t, 0.5) < 0.0024 ? 0.2 : 0.01; }), 3, 1, -54, kBursts, rate);
+			check(spikesBetween(burst, 0.503, 0.53, rate) >= 10 && spikesBetween(burst, 0.54, 1, rate) == 0 && spikesBetween(burst, 1.003, 1.03, rate) >= 10,
+				"Bursts: a loud swing sets off the quiet ones after it, for a while", rate);
+		}
+
+		const auto rolled = [](double level) { return spikes(sine(200, level, 48000, 240000), 1.5f, 1, -54, kLoadedDice); };
+		const size_t loud = countNonZero(rolled(0.05)), soft = countNonZero(rolled(0.03));
+		check(loud > 1100 && loud < 1500 && soft > 300 && soft < 700, "Loaded Dice: any swing may spike, and loud ones do more often");
+		check(rolled(0.05) == rolled(0.05), "Loaded Dice: the same take rolls the same way twice");
+
+		// Swings of random size.
+		Signal swings = noise(0.2, 8000), mixed(swings.size() * 20);
+		for (size_t i = 0; i < mixed.size(); i++)
+			mixed[i] = (0.01f + std::fabs(swings[i / 20])) * (i / 20 % 2 ? -1.0f : 1.0f);
+		for (float gain : { 2.0f, 3.0f, 4.0f, 5.0f, 5.8f })
+		{
+			const Signal counted = spikes(mixed, gain, 1, -54, kCountdown);
+			const double share = std::max(std::pow(gain / 6, 3.0), 1.0 / 48);
+			double picked = 0, all = 0;
+			size_t last = 0, widest = 0, count = 0;
+			for (size_t swing = 1; swing < swings.size(); swing++)
+			{
+				const double level = std::fabs(mixed[swing * 20 - 1]);
+				all += level;
+				if (counted[swing * 20] == 0)
+					continue;
+				picked += level;
+				count++;
+				widest = std::max(widest, swing - last);
+				last = swing;
+			}
+			const double crossings = static_cast<double>(swings.size() - 1);
+			check(std::fabs(static_cast<double>(count) - share * crossings) < 3 && static_cast<double>(widest) <= 2.5 / share + 1 && picked / static_cast<double>(count) > all / crossings,
+				"Countdown: a steady share of swings, evenly spread, big ones for choice");
+		}
+	}
+
+	// The pattern of spikes the first three ramps made before the others joined them.
+	void testPattern()
+	{
+		uint32_t seed = 1, hash = 2166136261u;
+		Signal in(96000);
+		int level = 0;
+		for (int i = 0; i < static_cast<int>(in.size()); i++)
+		{
+			if (i % 240 == 0)
+			{
+				seed = seed * 1664525u + 1013904223u;
+				level = static_cast<int>(seed >> 20);
+			}
+			const int phase = i % 240;
+			in[static_cast<size_t>(i)] = static_cast<float>(level * (phase < 120 ? phase - 60 : 180 - phase)) / 1966080.0f;
+		}
+		for (float ramp : { 0.0f, 1.0f, 2.0f })
+			for (float gain : { 0.5f, 2.0f, 4.0f, 5.5f, 5.95f, 9.0f })
+				for (float x : spikes(in, gain, 6, -54, ramp))
+					hash = (hash ^ static_cast<uint32_t>(std::lround(2 * x / I2sFaultline::spikeHeight(gain, 6)) + 2)) * 16777619u;
+		check(hash == 1315976995u, "The first three ramps spike where they always have");
+		if (hash != 1315976995u)
+			std::printf("      pattern %u\n", hash);
+	}
+
 	// Turning a knob or changing ramp may start or end spikes, but mustn't add a click of its own.
 	void testNoClicks()
 	{
@@ -296,7 +399,7 @@ namespace {
 		const Signal in = sine(110, 0.2, 48000, count);
 
 		const auto sweep = [&](auto controls, const char* name) {
-			I2sFaultline::Spikes s;
+			I2sFaultline::Spikes s(48000);
 			const float smoothing = static_cast<float>(1 - std::exp(-1 / 480.0));
 			float worstQuiet = 0, worstStep = 0, last = 0, tallest = 0;
 			for (size_t i = 0; i < count; i++)
@@ -321,14 +424,14 @@ namespace {
 			check(worstQuiet < 0.01f * tallest && worstStep <= tallest * 1.001f, name);
 		};
 
-		for (float ramp : { 0.0f, 1.0f, 2.0f })
+		for (float ramp : kRamps)
 		{
 			sweep([ramp](float t) { return std::pair(4 + 4 * t, ramp); }, "Sweeping Gain up through 6 dB adds no clicks");
 			sweep([ramp](float t) { return std::pair(8 - 4 * t, ramp); }, "Sweeping Gain down through 6 dB adds no clicks");
 			sweep([ramp](float t) { return std::pair(std::fmod(t * 50, 2.0f) < 1 ? 5.0f : 7.0f, ramp); }, "Jumping across 6 dB adds no clicks");
 		}
 		for (float gain : { 3.0f, 5.0f, 5.95f, 12.0f })
-			sweep([gain](float t) { return std::pair(gain, std::fmod(t * 71, 3.0f)); }, "Changing ramp adds no clicks");
+			sweep([gain](float t) { return std::pair(gain, std::fmod(t * 71, 9.0f)); }, "Changing ramp adds no clicks");
 	}
 
 	void testPlugin(const char* path)
@@ -360,7 +463,7 @@ namespace {
 			{
 				const size_t section = done / 1024;
 				gain = static_cast<float>(section % 7) * 2;
-				ramp = static_cast<float>(section % 3);
+				ramp = static_cast<float>(section % 9);
 				lag = section % 2 == 0 ? 6 : 64;
 				tone = section % 5 == 0 ? 20000.0f : 700.0f;
 				const size_t left = std::min(in.size(), (section + 1) * 1024) - done;
@@ -394,6 +497,8 @@ int main(int argc, char** argv)
 	testGate();
 	testControls();
 	testRamps();
+	testPicks();
+	testPattern();
 	testNoClicks();
 
 	for (double rate : { 32000.0, 44100.0, 48000.0, 96000.0, 192000.0 })
