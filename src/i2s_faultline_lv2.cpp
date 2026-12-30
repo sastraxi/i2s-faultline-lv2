@@ -7,7 +7,7 @@
 
 namespace {
 	// Same order as the TTL.
-	enum Port : uint32_t { kInput, kOutput, kSpike, kLag, kGate, kTone, kPortCount };
+	enum Port : uint32_t { kInput, kOutput, kGain, kLag, kGate, kTone, kRamp, kPortCount };
 
 	struct Plugin
 	{
@@ -40,7 +40,7 @@ namespace {
 		const FlushDenormals flushDenormals;
 		auto& plugin = *static_cast<Plugin*>(instance);
 
-		plugin.processor.setControls(plugin.control(kSpike), plugin.control(kLag), plugin.control(kGate), plugin.control(kTone));
+		plugin.processor.setControls(plugin.control(kGain), plugin.control(kLag), plugin.control(kGate), plugin.control(kTone), plugin.control(kRamp));
 		plugin.processor.process(static_cast<const float*>(plugin.ports[kInput]), static_cast<float*>(plugin.ports[kOutput]), frames);
 	}
 

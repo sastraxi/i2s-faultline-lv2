@@ -9,7 +9,7 @@ M = pathlib.Path(sys.argv[1]).resolve() / "html"; D = HERE.parent / "resources/m
 sheet = (D/"stylesheet.css").read_text()
 W, H = (int(re.search(rf"\n    {side}:(\d+)px", sheet)[1]) for side in ("width", "height"))
 css = sheet.replace("{{{ns}}}", "").replace("/resources/", D.as_uri()+"/").replace("url(/fonts", "url("+(M/"fonts").as_uri())
-knobs = {"Spike": .3, "Lag": (6 - 1) / (64 - 1), "Gate": (-54 + 90) / (-30 + 90), "Tone": math.log(5000 / 500) / math.log(20000 / 500)}
+knobs = {"Gain": 12 / 24, "Lag": (6 - 1) / (64 - 1), "Gate": (-54 + 90) / (-30 + 90), "Tone": math.log(5000 / 500) / math.log(20000 / 500)}
 data = dict(controls=[dict(name=n, symbol=n.lower()) for n in knobs], effect=dict(ports=dict(audio=dict(input=[], output=[]))))
 shots = "--screenshots" in sys.argv
 page = "transparent" if shots else "#3a3a3a"

@@ -21,7 +21,7 @@ Add `--screenshots` to the last one after any change to the pedal, to update its
 
 | Path | What |
 | --- | --- |
-| `src/i2s_faultline.h` | The whole effect: DC filter, held sign, tone, limiter |
+| `src/i2s_faultline.h` | The whole effect: DC filter, spikes, tone, limiter |
 | `src/i2s_faultline_lv2.cpp` | LV2 entry points |
 | `tests/` | The test CTest runs, and a benchmark |
 | `resources/*.ttl.in` | What hosts read: ports, presets, plugin ID. CMake fills them in |
@@ -33,7 +33,9 @@ Add `--screenshots` to the last one after any change to the pedal, to update its
 - **The audio thread never allocates, locks, throws or does I/O.** That covers `run()` and everything it calls.
 - **Keep the aliasing.** It is part of the sound, so no oversampling.
 - **Add no latency.** Only past signs are stored, never audio.
-- **Spike 1, Lag 1, Gate off and Tone open is the real fault.** A test holds it to the exact formula.
+- **Gain 24, Lag 1, Gate off and Tone open is the real fault, full scale.** From 6 dB up, all ramps are exactly the fault at the height for that gain. A test holds them to the formula.
+- **Don't smooth out the ramp tables.** They were matched to a sound approved by ear; neater curves changed which crossings spike.
+- **Ramp stays off the pedal, but in the settings.** Leave it out of `modgui.ttl.in`. Don't mark it `pprop:notOnGUI`: mod-ui hides those from its settings window too.
 - **The plugin ID and port symbols are permanent once released.** Saved boards refer to them. The ID is set once, in `CMakeLists.txt`.
 - **Port order in the TTL is the order of `Port` in `i2s_faultline_lv2.cpp`.** Add ports at the end of both.
 - **Bypass belongs to the host.** mod-host copies input to output and feeds the plugin silence, so there is no bypass port.

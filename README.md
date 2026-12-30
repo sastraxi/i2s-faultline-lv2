@@ -6,20 +6,26 @@ An LV2 distortion that recreates a real fault in a pi-Stomp's audio codec. Each 
 
 **Draft: it has not been released, or tried on a pedal.**
 
-The spikes follow the pitch you play, and stay the same size however softly you play. Quiet notes break up more than loud ones, the opposite of most distortions. Mono in, mono out.
+The spikes follow the pitch you play. Turn up Gain and they grow out of your loudest playing first, then spread down to everything else. From there they stay the same size however softly you play, so quiet notes break up more than loud ones, the opposite of most distortions. Mono in, mono out.
 
 ## Controls
 
-- **Spike**: how tall the spikes are. 1 is full scale, as in the real fault; 0 is clean apart from Tone.
-- **Lag**: how long each spike lasts, from 1 to 64 samples. Longer turns clicks into pulses.
+- **Gain**: from 0 to 24 dB. At 0 the sound is clean apart from Tone. Up to 6 it brings in more and more spikes; past 6 they are all there, and it makes them taller.
+- **Lag**: how long each spike lasts, from 1 to 64 samples. Longer turns clicks into pulses, at about the same volume.
 - **Gate**: signals quieter than this don't cause spikes, so hiss stays hiss. Fully down is off.
 - **Tone**: a low-pass over the whole sound, from 500 Hz to 20 kHz. Fully up is open.
 
-It has three presets: Broken Fuzz (the default sound), Wide Pulse and The Real Fault. The Real Fault is loud and harsh, so turn down first.
+One more setting, **Ramp**, is not on the pedal. It picks how spikes come in between 0 and 6 dB of Gain, and makes no difference above that. In mod-ui, find it in the pedal's settings.
+
+- **Gate Opens**: the Gate starts high and comes down. The default.
+- **Big Swings First**: a spike needs a loud enough swing before it.
+- **Tips Inward**: spikes start near the peaks of the wave and move in to the zero crossings.
+
+It has three presets: Broken Fuzz, Wide Pulse and The Real Fault. The Real Fault is loud and harsh, so turn down first.
 
 ## Building
 
-You need CMake and a C++17 compiler. The tests need Linux or macOS.
+You need CMake and a C++20 compiler. The tests need Linux or macOS.
 
 ```bash
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
