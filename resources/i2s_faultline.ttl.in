@@ -15,8 +15,8 @@
 	doap:license <http://opensource.org/licenses/gpl-3-0>;
 
 	doap:maintainer [
-		foaf:name "TreeFallSound";
-		foaf:homepage <https://github.com/TreeFallSound>;
+		foaf:name "sastraxi";
+		foaf:homepage <https://github.com/sastraxi>;
 	];
 
 	lv2:optionalFeature lv2:hardRTCapable;
