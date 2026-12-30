@@ -1,0 +1,129 @@
+"""Pedal artwork: Parametric Amp's face plate without its model row, with two more knob wells.
+
+Usage: python3 art/make_artwork.py <Comfortaa-Light.ttf>   (mod-ui ships it in html/fonts/comforta)
+Needs Pillow and numpy.
+"""
+import pathlib
+import sys
+import numpy as np
+from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
+HERE = pathlib.Path(__file__).resolve().parent
+src, dst, font = str(HERE / "original"), str(HERE.parent / "resources/modgui"), sys.argv[1]
+HUE = 30 / 360          # amber, as on Parametric Amp; the original accents are blue
+GREY_S = .09
+
+def rehue(im):
+    """Every pixel takes HUE, so greys turn faintly warm and the accents turn amber."""
+    a = np.asarray(im.convert("RGBA")).astype(float) / 255; rgb = a[..., :3]
+    v = rgb.max(-1); s = np.where(v > 0, (v - rgb.min(-1)) / np.maximum(v, 1e-6), 0)
+    # Greys get one even tint, and their brightness from all three channels: the source image's
+    # compression noise is in its colour, and would show up as blocks.
+    accent = np.clip((s - .2) / .2, 0, 1) * np.clip((v - .08) / .08, 0, 1)
+    v = v * accent + np.minimum(rgb @ (.299, .587, .114) * 1.07, 1) * (1 - accent); s = s * accent + GREY_S * (1 - accent)
+    v, s = np.clip(v, 0, 1), np.clip(s, 0, 1)
+    h = HUE * 6; x = h if h < 1 else 2 - h
+    out = np.stack([v, v * (1 - s * (1 - x)), v * (1 - s), a[..., 3]], -1)
+    return Image.fromarray((out * 255).round().astype("uint8"), "RGBA")
+
+B = Image.open(src + "/background.png").convert("RGBA"); W = B.size[0]
+rgb = np.asarray(B.convert("RGB")).astype(float)
+def blur(a, r):
+    return np.asarray(Image.fromarray(np.clip(a, 0, 255).round().astype("uint8"), "RGB").filter(ImageFilter.GaussianBlur(r))).astype(float)
+def shade(y0, y1, x0, x1):
+    line = Image.fromarray(rgb[y0:y1, x0 - 30:x1 + 30].mean(0, keepdims=True).round().astype("uint8"), "RGB").resize((x1 - x0 + 60, 40))
+    return np.asarray(line.filter(ImageFilter.GaussianBlur(12))).astype(float)[20, 30:-30]
+def grain(y0, y1, x0, x1):
+    return rgb[y0:y1, x0:x1] - blur(rgb[y0:y1, x0:x1], 5)
+def patch(face, box, fill, mask):
+    face.paste(Image.fromarray(np.clip(fill, 0, 255).round().astype("uint8"), "RGB"), box, mask)
+
+# Title: remove the old lettering, engrave the new one. Only the letters' own pixels are replaced:
+# the shading is carried across from above and below, and the grain comes from the plate beside it, unscaled.
+face = B.copy()
+TX0, TX1, TOP, BOT = 160, 965, 74, 136
+u = np.linspace(0, 1, BOT - TOP)[:, None, None]
+smooth = shade(TOP - 14, TOP, TX0, TX1) * (1 - u) + shade(BOT, BOT + 14, TX0, TX1) * u
+above, below = grain(51, TOP, TX0, TX1), grain(BOT, 156, TX0, TX1)
+fill = np.vstack([above[::-1], np.roll(below, 211, 1), np.roll(above, 397, 1)])[:BOT - TOP]
+letters = Image.fromarray(((np.abs(rgb[TOP:BOT, TX0:TX1] - smooth).max(-1) > 9) * 255).astype("uint8"))
+letters = letters.filter(ImageFilter.MedianFilter(3)).filter(ImageFilter.MaxFilter(9)).filter(ImageFilter.GaussianBlur(1.2))
+patch(face, (TX0, TOP), smooth + fill, letters)
+f = ImageFont.truetype(font, 46); txt = " ".join("STALE SIGN").replace("   ", "     ")
+d = ImageDraw.Draw(face); x = (W - d.textlength(txt, font=f)) / 2
+d.text((x, 78), txt, font=f, fill=(5, 5, 6)); d.text((x + 1, 80), txt, font=f, fill=(205, 207, 212))
+
+# Model row: cover its icon and its window the same way, keeping the plate's corners and lower edge.
+for x0, x1, top, bot, below in ((30, 132, 452, 508, (508, 514)), (140, 992, 448, 523, (522, 524))):
+    u = np.linspace(0, 1, bot - top)[:, None, None]
+    smooth = shade(top - 6, top, x0, x1) * (1 - u) + shade(*below, x0, x1) * u
+    above = grain(378, 428, 250, 250 + x1 - x0) if x1 < 200 else grain(378, 428, x0, x1)
+    fill = np.vstack([above[::-1], np.roll(above, 397, 1)])[:bot - top]
+    hide = Image.new("L", (x1 - x0, bot - top), 0); ImageDraw.Draw(hide).rectangle((4, 3, x1 - x0 - 5, bot - top - (4 if x1 < 200 else 1)), fill=255)
+    patch(face, (x0, top), smooth + fill, hide.filter(ImageFilter.GaussianBlur(1.5)))
+
+# Wells: the outer two are the original's; the inner two repeat them, less the plate they sit on.
+R, INNER = 85, 208
+yy, xx = np.mgrid[0:2 * R, 0:2 * R]; r = np.hypot(xx - R + .5, yy - R + .5)
+soft = Image.fromarray((np.clip((R - r) / 14, 0, 1) * 255).astype("uint8"))
+v, h = np.linspace(0, 1, 2 * R)[:, None, None], np.linspace(0, 1, 2 * R)[None, :, None]
+for cx, to in ((147, 147 + INNER), (978, 978 - INNER)):
+    y0 = 311 - R; well = rgb[y0:y0 + 2 * R, cx - R:cx + R]; plate = blur(rgb, 6)[y0:y0 + 2 * R, to - R:to + R]
+    edge = lambda a: a.mean(0, keepdims=True)
+    around = edge(well[:4]).mean(1, keepdims=True) * (1 - v) + edge(well[-4:]).mean(1, keepdims=True) * v
+    lit = plate + (blur(well, .3) - around)
+    fill = np.where((r < 57)[..., None], well, lit)
+    patch(face, (to - R, y0), fill, soft)
+
+# Close up the plate where the model row's seam was, easing out the change in shade across it.
+CUT, JOIN = 424, 446; H = CUT + B.size[1] - JOIN
+fa = np.asarray(face).astype(float).copy(); X0, X1 = 20, W - 20
+step = (fa[CUT - 6:CUT, X0:X1, :3].mean(0) - fa[JOIN:JOIN + 6, X0:X1, :3].mean(0)); k = np.hanning(61); k /= k.sum()
+step = np.stack([np.convolve(np.pad(step[:, c], 30, "edge"), k, "valid") for c in range(3)], -1)
+fa[JOIN:JOIN + 60, X0:X1, :3] += step * ((1 + np.cos(np.linspace(0, np.pi, 60))) / 2)[:, None, None]
+face = Image.fromarray(np.clip(fa, 0, 255).round().astype("uint8"), "RGBA")
+plate = Image.new("RGBA", (W, H)); plate.paste(face.crop((0, 0, W, CUT)), (0, 0)); plate.paste(face.crop((0, JOIN, W, B.size[1])), (0, CUT))
+# Chassis: the black of the notches, with their grain. It gives the plate smooth corners.
+notch = B.crop((325, 8, 795, 34)); tile = Image.new("RGBA", (W, H))
+for j, y in enumerate(range(0, H, 26)):
+    for i, x in enumerate(range(0, W, 470)):
+        n = notch.transpose(Image.FLIP_LEFT_RIGHT) if i % 2 else notch
+        tile.paste(n.transpose(Image.FLIP_TOP_BOTTOM) if j % 2 else n, (x, y))
+S = 4; m = Image.new("L", (W * S, H * S), 0); ImageDraw.Draw(m).rounded_rectangle((0, 0, W * S - 1, H * S - 1), 78 * S, fill=255)
+out = Image.alpha_composite(tile, plate); out.putalpha(m.resize((W, H), Image.LANCZOS))
+rehue(out).save(dst + "/background.png")
+rehue(Image.open(src + "/knob.png")).save(dst + "/knob.png")
+
+# Switch. Its bevel, rim and ball gap are measured from the original bypass switch.
+BEVEL, RIM, GAP = 5, 2.8, 2.1
+def switch(size, pad, canvas, colour):
+    """size: the pill with its rim; pad: its left and top; all in CSS pixels. colour None means off."""
+    k, q = 2, 4; s = k * q; w, h = canvas[0] * s, canvas[1] * s
+    x0, y0, x1, y1 = pad[0] * s, pad[1] * s, (pad[0] + size[0]) * s, (pad[1] + size[1]) * s
+    def pill(inset):
+        m = Image.new("L", (w, h), 0); i = inset * s
+        ImageDraw.Draw(m).rounded_rectangle((x0 + i, y0 + i, x1 - i - 1, y1 - i - 1), (y1 - y0) / 2 - i, fill=255); return m
+    def soft(m, d, r):
+        return np.asarray(ImageChops.offset(m, int(d * s), int(d * s)).filter(ImageFilter.GaussianBlur(r * s))) / 255.
+    body, inner = pill(0), pill(RIM); B1, I1 = np.asarray(body) / 255., np.asarray(inner) / 255.
+    r = size[1] / 2 - RIM - GAP; cy = pad[1] + size[1] / 2; cx = pad[0] + (size[0] - size[1] / 2 if colour else size[1] / 2)
+    ball = Image.new("L", (w, h), 0); ImageDraw.Draw(ball).ellipse(((cx - r) * s, (cy - r) * s, (cx + r) * s - 1, (cy + r) * s - 1), fill=255); O1 = np.asarray(ball) / 255.
+    rgb, alpha = np.zeros((h, w, 3)), np.zeros((h, w))
+    def lay(c, a):
+        nonlocal rgb, alpha
+        out = a + alpha * (1 - a); c = np.broadcast_to(np.asarray(c, float), rgb.shape)
+        rgb = (c * a[..., None] + rgb * (alpha * (1 - a))[..., None]) / np.maximum(out, 1e-6)[..., None]; alpha = out
+    lay((255,) * 3, np.clip(soft(body, -BEVEL / 2, 1.2) - B1, 0, 1) * .12)
+    lay((0,) * 3, np.clip(soft(body, BEVEL / 2, 1.2) - B1, 0, 1) * .22)
+    lay((26, 28, 30), np.clip(B1 - I1, 0, 1))
+    if colour:
+        lay(colour, I1)
+    else:
+        lay((0,) * 3, I1 * (1 - soft(inner, BEVEL / 2, 1.2)) * .25)
+        lay((255,) * 3, I1 * (1 - soft(inner, -BEVEL / 2, 1.2)) * .12)
+    lay((0,) * 3, np.clip(soft(ball, 1.2, .8), 0, 1) * I1 * .7)
+    yy, xx = np.mgrid[0:h, 0:w]; t = np.clip((((xx / s - cx) + (yy / s - cy)) / (2 * r) + .75) / 1.2, 0, 1); t = 1 - (1 - t) ** 2
+    lay(np.array((108, 112, 115.)) * (1 - t)[..., None] + np.array((25, 27, 29.)) * t[..., None], O1)
+    im = Image.fromarray(np.dstack([rgb, alpha * 255]).round().astype("uint8"), "RGBA")
+    return rehue(im.convert("RGBa").resize((canvas[0] * k, canvas[1] * k), Image.LANCZOS).convert("RGBA"))
+for n, colour in (("bypass_on", (77, 135, 229)), ("bypass_off", None)):
+    switch((72.8, 37), (5, 7), (82, 47), colour).save(f"{dst}/{n}.png")

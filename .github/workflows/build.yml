@@ -1,0 +1,39 @@
+name: Build
+
+on:
+  [workflow_dispatch, push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  build-linux:
+    name: Build Linux ${{matrix.arch}}
+    strategy:
+      matrix:
+        include:
+        - { arch: amd64, runner: ubuntu-24.04 }
+        - { arch: arm64, runner: ubuntu-24.04-arm }
+    runs-on: ${{matrix.runner}}
+    container: debian:trixie
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Install tools
+      run: apt-get update && apt-get install -y --no-install-recommends cmake g++ make lv2-dev sordi
+
+    - name: Build
+      run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_COMPILE_WARNING_AS_ERROR=ON && cmake --build build
+
+    - name: Test
+      run: ctest --test-dir build --output-on-failure
+
+    - name: Validate TTL
+      run: sord_validate $(find /usr/lib/lv2 -name '*.ttl') build/stale_sign.lv2/{manifest,presets,stale_sign}.ttl
+      shell: bash
+
+    - name: Upload binary
+      uses: actions/upload-artifact@v4
+      with:
+        name: stale_sign.lv2-linux-${{matrix.arch}}
+        path: build/stale_sign.lv2

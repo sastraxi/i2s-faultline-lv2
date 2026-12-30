@@ -1,0 +1,51 @@
+# Stale Sign
+
+An LV2 distortion for guitar pedals. It recreates a codec fault in which every sample carried the sign of the one before it. Small C++ that runs inside mod-host on a Raspberry Pi 3, 4 or 5, plus the pedal the player sees in mod-ui.
+
+**Status: draft. It has not been released, or tried on a pedal.** Update this and `README.md` when that changes.
+
+## Commands
+
+```bash
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build                              # writes build/stale_sign.lv2
+ctest --test-dir build --output-on-failure
+./build/bench                                    # time per sample, on this machine only
+python3 art/make_artwork.py <mod-ui>/html/fonts/comforta/Comfortaa-Light.ttf
+python3 art/render_preview.py <mod-ui>           # writes art/preview/shot.png; needs Google Chrome on macOS
+```
+
+Add `--screenshots` to the last one after any change to the pedal, to update its screenshot and thumbnail.
+
+## Where things live
+
+| Path | What |
+| --- | --- |
+| `src/stale_sign.h` | The whole effect: DC filter, held sign, tone, limiter |
+| `src/stale_sign_lv2.cpp` | LV2 entry points |
+| `tests/` | The test CTest runs, and a benchmark |
+| `resources/*.ttl.in` | What hosts read: ports, presets, plugin ID. CMake fills them in |
+| `resources/modgui/` | The pedal in mod-ui. It needs no script |
+| `art/` | Generates the pedal images from `art/original/` |
+
+## Rules
+
+- **The audio thread never allocates, locks, throws or does I/O.** That covers `run()` and everything it calls.
+- **Keep the aliasing.** It is part of the sound, so no oversampling.
+- **Add no latency.** Only past signs are stored, never audio.
+- **Spike 1, Lag 1, Gate off and Tone open is the real fault.** A test holds it to the exact formula.
+- **The plugin ID and port symbols are permanent once released.** Saved boards refer to them. The ID is set once, in `CMakeLists.txt`.
+- **Port order in the TTL is the order of `Port` in `stale_sign_lv2.cpp`.** Add ports at the end of both.
+- **Bypass belongs to the host.** mod-host copies input to output and feeds the plugin silence, so there is no bypass port.
+- **It is one of a set with Parametric Amp.** Keep its plate, knobs, lettering and colour the same; simpler means fewer things, not a new look.
+- **Styles in mod-ui are global.** Scope every rule under `.mod-pedal-stale-sign`, or it will restyle other plugins.
+- **Don't edit generated images.** Change `art/make_artwork.py` and run it.
+- **CPU claims need a Pi.** Say which one you measured on.
+
+### Writing code here
+
+**Comments must be earned, terse, and evergreen.** Write one only to state a constraint the code cannot show. In Markdown, never wrap lines by hand: one paragraph or bullet per line.
+
+## Licence
+
+GPL-3.0. Add anyone whose code or art you bring in to `CREDITS.md`.

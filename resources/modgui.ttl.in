@@ -1,0 +1,28 @@
+@prefix modgui: <http://moddevices.com/ns/modgui#>.
+@prefix lv2:    <http://lv2plug.in/ns/lv2core#>.
+
+<@PLUGIN_ID@>
+    modgui:gui [
+        modgui:resourcesDirectory <modgui>;
+        modgui:iconTemplate <modgui/icon.html>;
+        modgui:stylesheet <modgui/stylesheet.css>;
+        modgui:screenshot <modgui/screenshot.png>;
+        modgui:thumbnail <modgui/thumbnail.png>;
+        modgui:port [
+            lv2:index 0;
+            lv2:symbol "spike";
+            lv2:name "Spike";
+        ], [
+            lv2:index 1;
+            lv2:symbol "lag";
+            lv2:name "Lag";
+        ], [
+            lv2:index 2;
+            lv2:symbol "gate";
+            lv2:name "Gate";
+        ], [
+            lv2:index 3;
+            lv2:symbol "tone";
+            lv2:name "Tone";
+        ];
+    ].
