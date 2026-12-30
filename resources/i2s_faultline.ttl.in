@@ -23,7 +23,7 @@
 
 	rdfs:comment """
 A distortion that puts a spike wherever your signal crosses zero, borrowed from a real fault in a pi-Stomp's audio codec.
-Turn up Gain and the spikes grow out of your loudest playing first. Once they are all there, quiet notes break up more than loud ones.
+Turn up Gain and the spikes grow out of your loudest, brightest playing first. Once they are all there, quiet notes break up more than loud ones.
 """;
 
 	lv2:port [
@@ -41,7 +41,7 @@ Turn up Gain and the spikes grow out of your loudest playing first. Once they ar
 		lv2:index 2;
 		lv2:symbol "gain";
 		lv2:name "Gain";
-		rdfs:comment "Up to 6 dB it brings in more spikes, loudest playing first. Past that it makes them taller. 24 dB with a Lag of 1 is the real fault, at full scale.";
+		rdfs:comment "Up to 6 dB it brings in more spikes. Past that it makes them taller. 24 dB with a Lag of 1 is the real fault, at full scale.";
 		lv2:default 12.0;
 		lv2:minimum 0.0;
 		lv2:maximum 24.0;
@@ -88,36 +88,21 @@ Turn up Gain and the spikes grow out of your loudest playing first. Once they ar
 		lv2:symbol "ramp";
 		lv2:name "Ramp";
 		rdfs:comment "How spikes come in over the first 6 dB of Gain. No difference above that.";
-		lv2:default 1;
+		lv2:default 0;
 		lv2:minimum 0;
-		lv2:maximum 8;
+		lv2:maximum 3;
 		lv2:portProperty lv2:integer, lv2:enumeration;
 		lv2:scalePoint [
-			rdfs:label "Gate Opens";
+			rdfs:label "Steepest First";
 			rdf:value 0;
 		], [
-			rdfs:label "Big Swings First";
+			rdfs:label "Top of the Phrase";
 			rdf:value 1;
 		], [
-			rdfs:label "Tips Inward";
+			rdfs:label "Loaded Dice";
 			rdf:value 2;
 		], [
-			rdfs:label "Pick Attack";
+			rdfs:label "Tips Inward";
 			rdf:value 3;
-		], [
-			rdfs:label "Steepest First";
-			rdf:value 4;
-		], [
-			rdfs:label "Top of the Phrase";
-			rdf:value 5;
-		], [
-			rdfs:label "Loaded Dice";
-			rdf:value 6;
-		], [
-			rdfs:label "Countdown";
-			rdf:value 7;
-		], [
-			rdfs:label "Bursts";
-			rdf:value 8;
 		];
 	].

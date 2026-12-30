@@ -3,7 +3,6 @@
 #include <cstdio>
 #include <limits>
 #include <random>
-#include <string>
 #include <vector>
 
 #include <dlfcn.h>
@@ -15,7 +14,7 @@ using Signal = std::vector<float>;
 
 namespace {
 	int failures = 0;
-	const float kRamps[] = { 0, 1, 2, 3, 4, 5, 6, 7, 8 };
+	const float kRamps[] = { 0, 1, 2, 3 };
 
 	void check(bool ok, const char* name, double rate = 0)
 	{
@@ -65,13 +64,32 @@ namespace {
 		return out;
 	}
 
+	// The fault as ALGORITHM.md writes it, worked out from the whole signal at once.
+	std::vector<int> fault(const Signal& in, float gate, unsigned lag)
+	{
+		std::vector<int> negative(in.size()), out(in.size());
+		for (size_t i = 0; i < in.size(); i++)
+		{
+			negative[i] = in[i] < (i > 0 && negative[i - 1] ? gate : -gate);
+			out[i] = negative[i] - (i >= lag ? negative[i - lag] : 0);
+		}
+		return out;
+	}
+
+	// Every crossing, through the plugin's own detector.
+	std::vector<int> everyCrossing(const Signal& in, float gate, unsigned lag)
+	{
+		I2sFaultline::PickedSign sign(48000);
+		std::vector<int> out;
+		for (float x : in)
+			out.push_back(sign.next(x, gate, 0, true, lag));
+		return out;
+	}
+
 	size_t countSpikes(const Signal& in, float gate, unsigned lag)
 	{
-		I2sFaultline::HeldSign sign;
-		size_t count = 0;
-		for (float x : in)
-			count += sign.next(x, gate, lag) != 0;
-		return count;
+		const std::vector<int> found = everyCrossing(in, gate, lag);
+		return static_cast<size_t>(std::count_if(found.begin(), found.end(), [](int v) { return v != 0; }));
 	}
 
 	size_t countNonZero(const Signal& s)
@@ -103,7 +121,7 @@ namespace {
 		in.push_back(0.0f);
 		in.push_back(-0.0f);
 
-		I2sFaultline::HeldSign sign;
+		I2sFaultline::PickedSign sign(48000);
 		bool exact = true, previous = false;
 		size_t crossings = 0;
 		for (float x : in)
@@ -111,11 +129,11 @@ namespace {
 			const bool negative = x < 0;
 			const bool crossed = negative != previous;
 			const float expected = crossed ? (x < 0 ? x + 1 : x - 1) : x;
-			exact &= x + static_cast<float>(sign.next(x, 0, 1)) == expected;
+			exact &= x + static_cast<float>(sign.next(x, 0, 0, true, 1)) == expected;
 			crossings += crossed;
 			previous = negative;
 		}
-		check(exact && crossings > 1000, "HeldSign is exactly the real fault at full height, lag 1, gate off");
+		check(exact && crossings > 1000, "With every crossing picked, it is exactly the real fault at full height, lag 1, gate off");
 	}
 
 	void testLag()
@@ -123,27 +141,21 @@ namespace {
 		bool pulses = true;
 		for (unsigned lag : { 1u, 6u, 64u })
 		{
-			I2sFaultline::HeldSign sign;
+			I2sFaultline::PickedSign sign(48000);
 			for (int i = 0; i < 100; i++)
-				sign.next(0.5f, 0, lag);
+				sign.next(0.5f, 0, 0, true, lag);
 			for (unsigned i = 0; i < 100; i++)
-				pulses &= sign.next(-0.5f, 0, lag) == (i < lag ? 1 : 0);
+				pulses &= sign.next(-0.5f, 0, 0, true, lag) == (i < lag ? 1 : 0);
 			for (unsigned i = 0; i < 100; i++)
-				pulses &= sign.next(0.5f, 0, lag) == (i < lag ? -1 : 0);
+				pulses &= sign.next(0.5f, 0, 0, true, lag) == (i < lag ? -1 : 0);
 		}
 		check(pulses, "Pulses last exactly 1, 6 and 64 samples");
 
 		const Signal in = noise(1, 50000);
 		bool delayed = true;
-		for (unsigned lag : { 1u, 64u })
-		{
-			I2sFaultline::HeldSign sign;
-			for (size_t i = 0; i < in.size(); i++)
-			{
-				const int old = i >= lag && in[i - lag] < 0;
-				delayed &= sign.next(in[i], 0, lag) == (in[i] < 0) - old;
-			}
-		}
+		for (float gate : { 0.0f, 0.2f })
+			for (unsigned lag : { 1u, 6u, 64u })
+				delayed &= everyCrossing(in, gate, lag) == fault(in, gate, lag);
 		check(delayed, "Overlapping crossings match neg[n] - neg[n - lag]");
 	}
 
@@ -170,13 +182,13 @@ namespace {
 				for (float gate : { -90.0f, -54.0f })
 					for (unsigned lag : { 1u, 6u, 64u })
 					{
-						Signal fault(in.size());
-						I2sFaultline::HeldSign sign;
+						Signal expected(in.size());
 						const float level = gate > -90 ? std::pow(10.0f, gate / 20) : 0.0f;
 						const float height = I2sFaultline::spikeHeight(gain, lag);
+						const std::vector<int> spikes = fault(blocked, level, lag);
 						for (size_t i = 0; i < in.size(); i++)
-							fault[i] = I2sFaultline::softLimit(blocked[i] + height * static_cast<float>(sign.next(blocked[i], level, lag)));
-						exact &= process(in, rate, gain, static_cast<float>(lag), gate, 20000, ramp) == fault;
+							expected[i] = I2sFaultline::softLimit(blocked[i] + height * static_cast<float>(spikes[i]));
+						exact &= process(in, rate, gain, static_cast<float>(lag), gate, 20000, ramp) == expected;
 					}
 		check(exact, "From 6 dB up, every ramp is exactly the fault at its height", rate);
 
@@ -241,57 +253,35 @@ namespace {
 	void testRamps()
 	{
 		using namespace I2sFaultline;
-		const char* names[] = { "Gate Opens", "Big Swings First", "Tips Inward" };
+		bool selects = true, falls = true, silent = true;
 
-		for (int i : { 0, 1, 2 })
+		for (float gate : { -54.0f, -40.0f, -90.0f })
 		{
-			const Ramp ramp = static_cast<Ramp>(i);
-			bool selects = true, falls = true, silent = true;
-
-			for (float gate : { -54.0f, -40.0f, -90.0f })
+			float last = 0;
+			for (float gain = 0.25f; gain < kSplitEndDb; gain += 0.1f)
 			{
-				float last = 0;
-				for (float gain = 0.25f; gain < kSplitEndDb; gain += 0.1f)
-				{
-					const float threshold = rampThresholdDb(ramp, gain, gate);
-					falls &= threshold <= last && threshold > gate && threshold <= -22.39f;
-					last = threshold;
+				const float threshold = tipsThresholdDb(gain, gate);
+				falls &= threshold <= last && threshold > gate && threshold <= -22.39f;
+				last = threshold;
 
-					// Finely sampled, so its peaks reach the level asked for.
-					// With the gate off, the curve is lowered to end at exactly 0.
-					const float level = fromDb(threshold) - (gate > kGateOffDb ? 0.0f : fromDb(kGateOffDb));
-					const Signal under = sine(480, 0.95 * level, 96000, 9600), over = sine(480, 1.05 * level, 96000, 9600);
-					silent &= countNonZero(spikes(under, gain, 1, gate, static_cast<float>(ramp))) == 0;
-					const size_t found = countNonZero(spikes(over, gain, 1, gate, static_cast<float>(ramp)));
-					// 48 cycles: two crossings each, or four half-height ones for a split sign.
-					const int expected = ramp == kTipsInward ? 192 : 96;
-					selects &= std::abs(static_cast<int>(found) - expected) <= 2;
-				}
-				falls &= std::fabs(rampThresholdDb(ramp, 5.9999f, gate) - gate) < 0.1f;
+				// Finely sampled, so its peaks reach the level asked for.
+				// With the gate off, the curve is lowered to end at exactly 0.
+				const float level = fromDb(threshold) - (gate > kGateOffDb ? 0.0f : fromDb(kGateOffDb));
+				const Signal under = sine(480, 0.95 * level, 96000, 9600), over = sine(480, 1.05 * level, 96000, 9600);
+				silent &= countNonZero(spikes(under, gain, 1, gate, kTipsInward)) == 0;
+				// 48 cycles, with four half-height spikes each.
+				selects &= std::abs(static_cast<int>(countNonZero(spikes(over, gain, 1, gate, kTipsInward))) - 192) <= 2;
 			}
-			check(falls, (std::string(names[i]) + ": the threshold falls from -22.4 dBFS to Gate").c_str());
-			check(silent && selects, (std::string(names[i]) + ": only swings past the threshold spike").c_str());
+			falls &= std::fabs(tipsThresholdDb(5.9999f, gate) - gate) < 0.1f;
 		}
+		check(falls, "Tips Inward: the threshold falls from -22.4 dBFS to Gate");
+		check(silent && selects, "Tips Inward: only swings past the threshold spike");
 
 		bool none = true;
 		for (float ramp : kRamps)
 			for (float gate : { -54.0f, -90.0f })
 				none &= countNonZero(spikes(sine(110, 1, 48000, 48000), 0, 6, gate, ramp)) == 0;
 		check(none, "Gain 0 has no spikes, whatever the ramp");
-
-		// Two quiet swings, two loud, over and over. The crossing out of a loud swing spikes.
-		Signal mixed(48000);
-		for (size_t i = 0; i < mixed.size(); i++)
-			mixed[i] = (i / 100 % 4 < 2 ? 0.005f : 0.05f) * (i / 100 % 2 ? -1.0f : 1.0f);
-		const Signal picked = spikes(mixed, 2, 3, -54, kBigSwingsFirst);
-		bool right = true;
-		for (size_t i = 100; i < mixed.size(); i++)
-		{
-			const size_t swing = i / 100;
-			const bool afterLoud = (swing - 1) % 4 >= 2 && i % 100 < 3;
-			right &= (picked[i] != 0) == afterLoud;
-		}
-		check(right, "Big Swings First: a crossing answers to the swing before it, for its whole lag");
 	}
 
 	// A tone whose level changes as it goes. `level` takes seconds.
@@ -316,11 +306,6 @@ namespace {
 
 		for (double rate : { 44100.0, 48000.0, 96000.0 })
 		{
-			// Quiet, then a pick that rings on.
-			const Signal attack = spikes(tone(200, 2, rate, [](double t) { return t < 1 ? 0.01 : 0.1; }), 1.5f, 1, -54, kPickAttack, rate);
-			check(spikesBetween(attack, 0.3, 1, rate) == 0 && spikesBetween(attack, 1, 1.04, rate) >= 12 && spikesBetween(attack, 1.3, 2, rate) == 0,
-				"Pick Attack: spikes at the pick, not as it rings", rate);
-
 			const auto steep = [&](double hz, double level) { return countNonZero(spikes(sine(hz, level, rate, static_cast<size_t>(rate)), 1.5f, 1, -54, kSteepestFirst, rate)); };
 			check(steep(1000, 0.05) > 1900 && steep(100, 0.2) == 0, "Steepest First: a quiet high note goes before a loud low one", rate);
 
@@ -328,46 +313,15 @@ namespace {
 			const Signal phrases = spikes(tone(200, 4, rate, [](double t) { return (t < 2 ? 0.2 : 0.03) * std::exp(-std::fmod(t, 2.0) / 0.1); }), 2.5f, 1, -54, kTopOfThePhrase, rate);
 			check(spikesBetween(phrases, 0, 0.05, rate) > 15 && spikesBetween(phrases, 0.25, 2, rate) == 0 && spikesBetween(phrases, 2.004, 2.03, rate) > 3 && spikesBetween(phrases, 2.2, 4, rate) == 0,
 				"Top of the Phrase: the start of a quiet phrase counts as much as a loud one", rate);
-
-			// One loud swing every half second.
-			const Signal burst = spikes(tone(200, 2, rate, [](double t) { return std::fmod(t, 0.5) < 0.0024 ? 0.2 : 0.01; }), 3, 1, -54, kBursts, rate);
-			check(spikesBetween(burst, 0.503, 0.53, rate) >= 10 && spikesBetween(burst, 0.54, 1, rate) == 0 && spikesBetween(burst, 1.003, 1.03, rate) >= 10,
-				"Bursts: a loud swing sets off the quiet ones after it, for a while", rate);
 		}
 
 		const auto rolled = [](double level) { return spikes(sine(200, level, 48000, 240000), 1.5f, 1, -54, kLoadedDice); };
 		const size_t loud = countNonZero(rolled(0.05)), soft = countNonZero(rolled(0.03));
 		check(loud > 1100 && loud < 1500 && soft > 300 && soft < 700, "Loaded Dice: any swing may spike, and loud ones do more often");
 		check(rolled(0.05) == rolled(0.05), "Loaded Dice: the same take rolls the same way twice");
-
-		// Swings of random size.
-		Signal swings = noise(0.2, 8000), mixed(swings.size() * 20);
-		for (size_t i = 0; i < mixed.size(); i++)
-			mixed[i] = (0.01f + std::fabs(swings[i / 20])) * (i / 20 % 2 ? -1.0f : 1.0f);
-		for (float gain : { 2.0f, 3.0f, 4.0f, 5.0f, 5.8f })
-		{
-			const Signal counted = spikes(mixed, gain, 1, -54, kCountdown);
-			const double share = std::max(std::pow(gain / 6, 3.0), 1.0 / 48);
-			double picked = 0, all = 0;
-			size_t last = 0, widest = 0, count = 0;
-			for (size_t swing = 1; swing < swings.size(); swing++)
-			{
-				const double level = std::fabs(mixed[swing * 20 - 1]);
-				all += level;
-				if (counted[swing * 20] == 0)
-					continue;
-				picked += level;
-				count++;
-				widest = std::max(widest, swing - last);
-				last = swing;
-			}
-			const double crossings = static_cast<double>(swings.size() - 1);
-			check(std::fabs(static_cast<double>(count) - share * crossings) < 3 && static_cast<double>(widest) <= 2.5 / share + 1 && picked / static_cast<double>(count) > all / crossings,
-				"Countdown: a steady share of swings, evenly spread, big ones for choice");
-		}
 	}
 
-	// The pattern of spikes the first three ramps made before the others joined them.
+	// Pins which crossings spike, so tidying the code can't change the sound.
 	void testPattern()
 	{
 		uint32_t seed = 1, hash = 2166136261u;
@@ -383,12 +337,12 @@ namespace {
 			const int phase = i % 240;
 			in[static_cast<size_t>(i)] = static_cast<float>(level * (phase < 120 ? phase - 60 : 180 - phase)) / 1966080.0f;
 		}
-		for (float ramp : { 0.0f, 1.0f, 2.0f })
+		for (float ramp : kRamps)
 			for (float gain : { 0.5f, 2.0f, 4.0f, 5.5f, 5.95f, 9.0f })
 				for (float x : spikes(in, gain, 6, -54, ramp))
 					hash = (hash ^ static_cast<uint32_t>(std::lround(2 * x / I2sFaultline::spikeHeight(gain, 6)) + 2)) * 16777619u;
-		check(hash == 1315976995u, "The first three ramps spike where they always have");
-		if (hash != 1315976995u)
+		check(hash == 2922071675u, "Every ramp spikes where it always has");
+		if (hash != 2922071675u)
 			std::printf("      pattern %u\n", hash);
 	}
 
@@ -431,7 +385,7 @@ namespace {
 			sweep([ramp](float t) { return std::pair(std::fmod(t * 50, 2.0f) < 1 ? 5.0f : 7.0f, ramp); }, "Jumping across 6 dB adds no clicks");
 		}
 		for (float gain : { 3.0f, 5.0f, 5.95f, 12.0f })
-			sweep([gain](float t) { return std::pair(gain, std::fmod(t * 71, 9.0f)); }, "Changing ramp adds no clicks");
+			sweep([gain](float t) { return std::pair(gain, std::fmod(t * 71, 4.0f)); }, "Changing ramp adds no clicks");
 	}
 
 	void testPlugin(const char* path)
@@ -463,7 +417,7 @@ namespace {
 			{
 				const size_t section = done / 1024;
 				gain = static_cast<float>(section % 7) * 2;
-				ramp = static_cast<float>(section % 9);
+				ramp = static_cast<float>(section % 4);
 				lag = section % 2 == 0 ? 6 : 64;
 				tone = section % 5 == 0 ? 20000.0f : 700.0f;
 				const size_t left = std::min(in.size(), (section + 1) * 1024) - done;

@@ -2,7 +2,7 @@
 
 An LV2 distortion for guitar pedals, based on a codec fault: every sample carried the sign of the one before it. A little C++ that runs inside mod-host on a Raspberry Pi 3, 4 or 5, plus the pedal the player sees in mod-ui.
 
-**Status: draft. Not released yet, or tried on a pedal.** Please update this and `README.md` when that changes.
+**Status: draft. Not released yet. Played on a Pi 5 only.** Please update this and `README.md` when that changes.
 
 ## Commands
 
@@ -37,7 +37,6 @@ Changed how the pedal looks? Add `--screenshots` to the last one to update its s
 - **Gain 24, Lag 1, Gate off and Tone open is the real fault, full scale.** From 6 dB up, all ramps are exactly the fault at the height for that gain. A test holds them to the formula.
 - **Don't smooth out the ramp tables.** They were matched to a guitar take, and neater curves changed which crossings spike.
 - **Adding a ramp?** If it only chooses between crossings, it is one more case in `Picker::pick()` and one row in a table. Add it at the end of `Ramp` and the TTL list: boards save the number.
-- **The last six ramps still need an audition on a pedal.** Update `README.md` once they have had one.
 - **Ramp stays off the pedal, but in the settings.** Leave it out of `modgui.ttl.in`. Don't mark it `pprop:notOnGUI`: mod-ui hides those from its settings window too.
 - **The plugin ID and port symbols are permanent once released.** Saved boards refer to them. The ID is set once, in `CMakeLists.txt`.
 - **Port order in the TTL is the order of `Port` in `i2s_faultline_lv2.cpp`.** New ports go at the end of both.

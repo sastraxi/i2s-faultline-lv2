@@ -50,33 +50,23 @@ H = 0.0653 * sqrt((10^(max(g, 6) / 10) - 1) / L)
 
 Small spikes on every crossing sound like fuzz laid over the guitar. So below 6 dB the height stays put at its 6 dB value, and Gain changes how many crossings spike. The spikes seem to grow out of your playing. Ramp picks which crossings go first.
 
-### By level
-
-Three ramps use a threshold `T`. It starts at -22.4 dBFS and falls to Gate as Gain rises:
-
-- **Gate Opens**: `T` stands in for Gate in the sign detector.
-- **Big Swings First**: crossings are found at Gate as usual, but one only spikes if `|x|` went above `T` since the last crossing.
-- **Tips Inward**: two plain detectors, `x < T` and `x < -T`, each make spikes of half height. They start near the tips of the wave and close in on zero.
-
 ### By score
 
-Four more find crossings at Gate, give each one a score, and spike if it beats a bar. `P` is the peak of the swing just before the crossing.
+Three ramps find crossings at Gate, give each one a score, and spike if it beats a bar. `P` is the peak of the swing just before the crossing.
 
-- **Pick Attack**: `fast / slow * sqrt(P)`. `fast` follows peaks and dies away in 15 ms; `slow` is their average over 120 ms, never below 0.0001. A pick makes `fast` jump ahead.
-- **Steepest First**: `|x[n] - x[n-1]|`, scaled as if at 48 kHz.
+- **Steepest First**: `|x[n] - x[n-1]|`, scaled as if at 48 kHz. That grows with both level and pitch.
 - **Top of the Phrase**: `P / sqrt(env)`, where `env` follows peaks and dies away in 250 ms.
 - **Loaded Dice**: `P * (0.25 + u)`, with `u` a random number from 0 to 1. The run of numbers starts over with the plugin, so a take renders the same way twice.
 
-### By counting
+### By moving
 
-- **Countdown**: lets through a share of crossings, `max((g / 6)^3, 1/48)`. Each crossing adds that share to a tally, and each spike takes 1 off. A spike is due once the tally reaches 0.5 and this swing is the biggest of the last `1 / share`, or at 1.5 regardless.
-- **Bursts**: a swing louder than its own `T` opens a burst, and every crossing spikes until `4 ms * 60^(g / 6)` has passed since the last loud one.
+**Tips Inward** uses a threshold `T`. It starts at -22.4 dBFS and falls to Gate as Gain rises. Two plain detectors, `x < T` and `x < -T`, each make spikes of half height. They start near the tips of the wave and close in on zero.
 
 ### Where the numbers come from
 
-From 6 dB up, every ramp is the same effect. Tips Inward gets there at 5.89 dB, when its two detectors have all but met. On the way, all of them add about the same volume at the same Gain, though Countdown runs louder below 2 dB: one spike in 48 is as sparse as it goes.
+From 6 dB up, every ramp is the same effect. Tips Inward gets there at 5.89 dB, when its two detectors have all but met. On the way, all of them add about the same volume at the same Gain.
 
-The curves were tuned on one guitar, with Gate at -54 dB: the level ones by ear, the rest to grow at the same rate. They live in `rampThresholdDb` and `rampScore` in [`src/i2s_faultline.h`](src/i2s_faultline.h), with straight lines between the points. For any other Gate, `T` is stretched to end there:
+The curves were tuned on one guitar, with Gate at -54 dB: Tips Inward by ear, the rest to grow at the same rate. They live in `tipsThresholdDb` and `rampScore` in [`src/i2s_faultline.h`](src/i2s_faultline.h), with straight lines between the points. For any other Gate, `T` is stretched to end there:
 
 ```text
 T = Gate + (table + 54) / 31.6 * (-22.4 - Gate)       all in dB

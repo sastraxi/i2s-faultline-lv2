@@ -20,15 +20,10 @@ namespace I2sFaultline {
 	// How the spikes come in. Same values as the TTL.
 	enum Ramp
 	{
-		kGateOpens,
-		kBigSwingsFirst,
-		kTipsInward,
-		kPickAttack,
 		kSteepestFirst,
 		kTopOfThePhrase,
 		kLoadedDice,
-		kCountdown,
-		kBursts,
+		kTipsInward,
 		kRampCount
 	};
 
@@ -58,31 +53,23 @@ namespace I2sFaultline {
 		return values[i - 1] + (values[i] - values[i - 1]) * (gainDb - kKnotGains[i - 1]) / (kKnotGains[i] - kKnotGains[i - 1]);
 	}
 
-	// How loud a crossing has to be to spike, in dBFS, at a gain below kAllSpikeDb.
+	// How far from zero Tips Inward puts its spikes, in dBFS, at a gain below kAllSpikeDb.
 	// Tuned by ear for a Gate of -54. Neater curves changed which crossings spike.
-	// For the ramps that go by level alone: the first three, and what opens a burst.
-	inline float rampThresholdDb(Ramp ramp, float gainDb, float gateDb)
+	inline float tipsThresholdDb(float gainDb, float gateDb)
 	{
-		constexpr float levels[][kKnots] = {
-			{ -22.4f, -22.4f, -27.0f, -28.5f, -31.0f, -32.9f, -34.5f, -36.0f, -38.0f, -39.9f, -42.2f, -44.8f, -48.2f, -54.0f },
-			{ -22.4f, -22.4f, -25.0f, -27.4f, -29.5f, -31.3f, -33.1f, -34.8f, -36.5f, -38.3f, -40.3f, -42.9f, -46.2f, -54.0f },
-			{ -22.4f, -23.9f, -26.1f, -28.8f, -31.0f, -33.1f, -35.0f, -37.0f, -39.1f, -41.4f, -44.2f, -48.1f, -53.0f, -54.0f },
-			{ -22.2f, -22.2f, -22.2f, -24.8f, -25.1f, -26.2f, -26.9f, -27.6f, -28.9f, -29.6f, -30.6f, -31.9f, -34.0f, -54.0f }
-		};
+		constexpr float levels[kKnots] = { -22.4f, -23.9f, -26.1f, -28.8f, -31.0f, -33.1f, -35.0f, -37.0f, -39.1f, -41.4f, -44.2f, -48.1f, -53.0f, -54.0f };
 
 		if (gainDb >= kAllSpikeDb)
 			return gateDb;
 
-		const float fitted = interpolate(levels[ramp == kBursts ? 3 : ramp], gainDb);
-		return gateDb + (fitted - kFittedGateDb) / (kStartDb - kFittedGateDb) * (kStartDb - gateDb);
+		return gateDb + (interpolate(levels, gainDb) - kFittedGateDb) / (kStartDb - kFittedGateDb) * (kStartDb - gateDb);
 	}
 
-	// The score a crossing has to beat, for the ramps that rank crossings. Zero lets every crossing through.
-	// In dB, matched to the same growth in volume as the tables above. The last knot is always zero.
+	// The score a crossing has to beat, for the other ramps. Zero lets every crossing through.
+	// In dB, matched to the same growth in volume as Tips Inward. The last knot is always zero.
 	inline float rampScore(Ramp ramp, float gainDb, float gateDb)
 	{
 		constexpr float scores[][kKnots - 1] = {
-			{ 11.6f, 11.6f, 5.1f, 1.0f, -3.0f, -6.0f, -9.1f, -11.6f, -13.9f, -16.0f, -18.0f, -20.3f, -23.1f },
 			{ -34.3f, -34.3f, -36.4f, -42.3f, -45.7f, -48.8f, -51.4f, -54.1f, -56.4f, -58.8f, -61.5f, -64.9f, -69.4f },
 			{ -11.1f, -11.1f, -12.5f, -13.9f, -15.4f, -16.6f, -18.0f, -19.4f, -20.9f, -22.3f, -24.0f, -26.2f, -29.3f },
 			{ -23.7f, -23.7f, -24.6f, -27.5f, -30.5f, -32.7f, -34.8f, -36.7f, -38.7f, -40.9f, -43.3f, -46.2f, -50.1f }
@@ -92,7 +79,7 @@ namespace I2sFaultline {
 		if (gainDb >= kAllSpikeDb)
 			return 0;
 
-		const float* row = scores[ramp - kPickAttack];
+		const float* row = scores[ramp];
 		const float fitted = interpolate(row, std::min(gainDb, lastGain));
 		const float fall = std::min((kAllSpikeDb - gainDb) / (kAllSpikeDb - lastGain), 1.0f);
 		return fall * fromDb(row[0] + (fitted - row[0]) * (kStartDb - gateDb) / (kStartDb - kFittedGateDb));
@@ -123,21 +110,6 @@ namespace I2sFaultline {
 		uint64_t past; // one bit per sample, newest lowest: 64 is the longest lag
 	};
 
-	// The real fault, with hysteresis.
-	class HeldSign
-	{
-	public:
-		int next(float x, float gate, unsigned lag)
-		{
-			negative = x < (negative ? gate : -gate);
-			return history.next(negative, lag);
-		}
-
-	private:
-		bool negative = false;
-		SignHistory history;
-	};
-
 	// What is known about a crossing as it happens.
 	struct Crossing
 	{
@@ -152,65 +124,27 @@ namespace I2sFaultline {
 	public:
 		explicit Picker(double rate) : sampleRate(static_cast<float>(rate)) {}
 
-		// How far along the ramp we are. What `bar` means is up to the ramp: see pick().
-		void setRamp(Ramp r, float gainDb)
-		{
-			ramp = r;
-			burstSeconds = 0.004f * std::pow(60.0f, gainDb / kAllSpikeDb);
-		}
+		void setRamp(Ramp r) { ramp = r; }
 
 		bool pick(float peak, float step, uint32_t samples, float bar)
 		{
 			const Crossing c = { peak, step * sampleRate / 48000.0f, static_cast<float>(samples) / sampleRate };
 
 			// Kept up whatever the ramp, so that changing it never starts from an old state.
-			fast = std::max(c.peak, fast * std::exp(c.seconds / -0.015f));
-			slow += (c.peak - slow) * (1.0f - std::exp(c.seconds / -0.12f));
 			phrase = std::max(c.peak, phrase * std::exp(c.seconds / -0.25f));
-			sinceLoud += c.seconds;
-			newest = (newest + 1) % kLongestCount;
-			peaks[newest] = c.peak;
 
 			switch (ramp)
 			{
-			case kPickAttack:
-				return fast / std::max(slow, 1e-4f) * std::sqrt(c.peak) > bar;
-			case kSteepestFirst:
-				return c.slope > bar;
 			case kTopOfThePhrase:
 				return c.peak / std::sqrt(phrase) > bar;
 			case kLoadedDice:
 				return c.peak * (0.25f + random()) > bar;
-			case kCountdown:
-				return countdown(c.peak, bar);
-			case kBursts:
-				if (c.peak > bar)
-					sinceLoud = 0;
-				return sinceLoud < burstSeconds;
 			default:
-				return c.peak > bar;
+				return c.slope > bar;
 			}
 		}
 
-		// One crossing in this many spikes, at the start of Countdown.
-		static constexpr int kLongestCount = 48;
-
 	private:
-		// Lets through exactly `share` of all crossings. It may go half a turn early or late, to land on
-		// the biggest swing of the last turn.
-		bool countdown(float peak, float share)
-		{
-			due += share;
-			const int turn = std::clamp(static_cast<int>(std::lround(1.0f / share)), 1, kLongestCount);
-			bool biggest = true;
-			for (int i = 1; i < turn && biggest; i++)
-				biggest = peak >= peaks[(newest + kLongestCount - i) % kLongestCount];
-
-			const bool now = due >= 1.5f || (due >= 0.5f && biggest);
-			due -= now ? 1.0f : 0.0f;
-			return now;
-		}
-
 		// 0 to 1. Always the same run of numbers, so a take renders the same way twice.
 		float random()
 		{
@@ -221,14 +155,8 @@ namespace I2sFaultline {
 		}
 
 		float sampleRate;
-		Ramp ramp = kBigSwingsFirst;
-		float burstSeconds = 0;
-
-		float fast = 1e-4f, slow = 1e-4f, phrase = 1e-4f;
-		float sinceLoud = 1e9f;
-		float peaks[kLongestCount] = {};
-		int newest = 0;
-		float due = 0;
+		Ramp ramp = kSteepestFirst;
+		float phrase = 1e-4f;
 		uint32_t seed = 2463534242u;
 	};
 
@@ -384,35 +312,21 @@ namespace I2sFaultline {
 			const float gateLevel = clampTo(gateDb, kGateOffDb, -30.0f);
 			const float gateOffset = gateLevel > kGateOffDb ? 0.0f : fromDb(kGateOffDb);
 			const Ramp ramp = static_cast<Ramp>(std::lround(clampTo(rampChoice, 0.0f, kRampCount - 1)));
-			const auto level = [&](Ramp r) { return fromDb(rampThresholdDb(r, gain, gateLevel)) - gateOffset; };
 
 			lag = static_cast<unsigned>(std::lround(clampTo(lagSamples, 1.0f, 64.0f)));
 			gate = fromDb(gateLevel) - gateOffset;
 			allSpike = gain >= (ramp == kTipsInward ? kSplitEndDb : kAllSpikeDb);
 			height.setTarget(spikeHeight(gain, lag));
 
-			// Two ramps have a detector of their own. The rest only differ in which crossings they pick.
-			const Detector source = ramp == kGateOpens ? kOpening : ramp == kTipsInward && !allSpike ? kSplit : kPicked;
+			// Tips Inward has a detector of its own. The rest only differ in which crossings they pick.
+			const Detector source = ramp == kTipsInward && !allSpike ? kSplit : kPicked;
 			for (int i = 0; i < kDetectorCount; i++)
 				share[i].setTarget(i == source ? 1.0f : 0.0f);
 
-			const Ramp picking = ramp == kGateOpens || ramp == kTipsInward ? kBigSwingsFirst : ramp;
-			picked.picker.setRamp(picking, std::min(gain, kAllSpikeDb));
-			bar[kOpening].setTarget(level(kGateOpens));
-			bar[kSplit].setTarget(level(kTipsInward));
-
-			switch (picking)
-			{
-			case kBigSwingsFirst:
-			case kBursts:
-				bar[kPicked].setTarget(level(picking));
-				break;
-			case kCountdown:
-				bar[kPicked].setTarget(std::max(std::pow(std::min(gain / kAllSpikeDb, 1.0f), 3.0f), 1.0f / Picker::kLongestCount));
-				break;
-			default:
-				bar[kPicked].setTarget(rampScore(picking, gain, gateLevel));
-			}
+			const Ramp picking = ramp == kTipsInward ? kSteepestFirst : ramp;
+			picked.picker.setRamp(picking);
+			bar[kSplit].setTarget(fromDb(tipsThresholdDb(gain, gateLevel)) - gateOffset);
+			bar[kPicked].setTarget(rampScore(picking, gain, gateLevel));
 
 			// Each ramp's bar is on a scale of its own, so there is nothing to glide through.
 			if (picking != lastPicking)
@@ -444,23 +358,21 @@ namespace I2sFaultline {
 					share[i].step(smoothing);
 			}
 
-			const float opens = static_cast<float>(heldSign.next(x, bar[kOpening].value, lag));
 			const float picks = static_cast<float>(picked.next(x, gate, bar[kPicked].value, allSpike, lag));
 			const float tips = splitSign.next(x, bar[kSplit].value, lag);
-			return height.value * (share[kOpening].value * opens + share[kPicked].value * picks + share[kSplit].value * tips);
+			return height.value * (share[kPicked].value * picks + share[kSplit].value * tips);
 		}
 
 	private:
-		enum Detector { kOpening, kPicked, kSplit, kDetectorCount };
+		enum Detector { kPicked, kSplit, kDetectorCount };
 
 		float lastGain = NAN, lastLag = NAN, lastGate = NAN, lastRamp = NAN;
-		Ramp lastPicking = kBigSwingsFirst;
+		Ramp lastPicking = kSteepestFirst;
 		unsigned lag = 1;
 		float gate = 0;
 		bool allSpike = false;
 		Smoothed height, bar[kDetectorCount], share[kDetectorCount];
 
-		HeldSign heldSign;
 		PickedSign picked;
 		SplitSign splitSign;
 	};

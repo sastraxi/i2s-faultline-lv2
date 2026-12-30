@@ -6,7 +6,7 @@ An LV2 distortion that puts a spike wherever your signal crosses zero, borrowed 
 
 **Draft: not released yet.** It's been played through on a Pi 5, and nothing else so far.
 
-The spikes follow the pitch you play. Turn up Gain and they grow out of your loudest playing first, then spread to everything else. After that, quiet notes break up more than loud ones, the opposite of most distortions. Mono in, mono out.
+The spikes follow the pitch you play. Turn up Gain and they grow out of your loudest, brightest playing first, then spread to everything else. After that, quiet notes break up more than loud ones, the opposite of most distortions. Mono in, mono out.
 
 Curious how it works? See [ALGORITHM.md](ALGORITHM.md).
 
@@ -19,17 +19,10 @@ Curious how it works? See [ALGORITHM.md](ALGORITHM.md).
 
 There's one more, **Ramp**, tucked away in the pedal's settings in mod-ui. It picks how spikes come in over the first 6 dB of Gain, and does nothing above that.
 
-- **Gate Opens**: the Gate starts high and comes down.
-- **Big Swings First**: a crossing needs a loud enough swing before it to spike. The default.
-- **Tips Inward**: spikes start near the peaks of the wave and move in to the zero crossings.
-- **Pick Attack**: the pick spikes first, the ring after it later.
-- **Steepest First**: the fastest crossings go first, so bright notes beat dark ones.
-- **Top of the Phrase**: the start of each phrase spikes before its tail, loud or quiet.
+- **Steepest First**: the fastest crossings go first, so loud notes beat quiet ones and bright notes beat dark ones. The default.
+- **Top of the Phrase**: each swing is judged against your recent playing, so quiet phrases get their share.
 - **Loaded Dice**: any crossing might spike, but loud ones have better odds.
-- **Countdown**: one swing in 48 spikes, then one in 20, then every one. Bigger swings get first pick.
-- **Bursts**: a loud swing sets off a short run of spikes. The runs grow until they meet.
-
-The last six are new, and nobody has played them through a pedal yet. Tell us which ones you like.
+- **Tips Inward**: spikes start near the peaks of the wave and move in to the zero crossings.
 
 Three presets come with it: Broken Fuzz, Wide Pulse and The Real Fault. That last one is loud and harsh, so turn down first.
 
