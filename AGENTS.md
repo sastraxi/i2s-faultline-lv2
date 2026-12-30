@@ -42,7 +42,7 @@ Changed how the pedal looks? Add `--screenshots` to the last one to update its s
 - **Bypass belongs to the host.** mod-host copies input to output and feeds the plugin silence, so there is no bypass port.
 - **The plugin's name is plain `I2S FAULTLINE`.** Only the plate and prose use ², because some hosts and LCD fonts lack it.
 - **It is one of a set with Parametric Amp.** Keep its plate shape and height, knobs, switch and typefaces the same. Only the colder brushed plate and the red accent are its own.
-- **Styles in mod-ui are global.** Scope every rule under `.mod-pedal-i2s-faultline`, or it will restyle other plugins.
+- **Styles in mod-ui are global.** Scope every rule under `.mod-pedal-i2s-faultline-lv2`, or it will restyle other plugins.
 - **Don't edit generated images.** Change `art/make_artwork.py` and run it.
 - **CPU claims need a Pi.** Say which one you measured on.
 

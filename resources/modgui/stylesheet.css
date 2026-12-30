@@ -5,7 +5,7 @@
 
 /* = CONTAINER
 ================================================ */
-.mod-pedal-i2s-faultline {
+.mod-pedal-i2s-faultline-lv2 {
     background-position:center center;
     background-repeat:no-repeat;
     /* background image is 580 × 792 */
@@ -19,7 +19,7 @@
 
 /* = BYPASS
 ================================================ */
-.mod-pedal-i2s-faultline .mod-footswitch {
+.mod-pedal-i2s-faultline-lv2 .mod-footswitch {
     background-image:url(/resources/bypass_on.png{{{ns}}});
     background-position:center center;
     background-repeat:no-repeat;
@@ -31,13 +31,13 @@
     cursor:pointer;
     position:absolute;
 }
-.mod-pedal-i2s-faultline .mod-footswitch.on {
+.mod-pedal-i2s-faultline-lv2 .mod-footswitch.on {
     background-image:url(/resources/bypass_off.png{{{ns}}});
 }
 
 /* = KNOBS
 ================================================ */
-.mod-pedal-i2s-faultline .mod-control-group {
+.mod-pedal-i2s-faultline-lv2 .mod-control-group {
     /* above mod-ui's drag handle (20) */
     z-index:30;
     position:absolute;
@@ -50,17 +50,17 @@
     padding:0px;
 }
 
-.mod-pedal-i2s-faultline .mod-knob {
+.mod-pedal-i2s-faultline-lv2 .mod-knob {
     overflow:hidden;
     position:relative;
 }
 
-.mod-pedal-i2s-faultline .mod-knob .mod-knob-title {
+.mod-pedal-i2s-faultline-lv2 .mod-knob .mod-knob-title {
     text-align:center;
     color:white;
 }
 
-.mod-pedal-i2s-faultline .mod-knob .mod-knob-image {
+.mod-pedal-i2s-faultline-lv2 .mod-knob .mod-knob-image {
     background-image:url(/resources/knob.png{{{ns}}});
     background-position:left center;
     background-repeat:no-repeat;

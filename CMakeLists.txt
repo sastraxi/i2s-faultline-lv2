@@ -18,7 +18,7 @@ set(CMAKE_VISIBILITY_INLINES_HIDDEN ON)
 add_compile_options(-Wall -Wextra -Wpedantic -Wshadow -Wconversion)
 
 # Saved pedalboards refer to this ID, so it can't change after a release.
-set(PLUGIN_ID https://github.com/sastraxi/i2s-faultline)
+set(PLUGIN_ID https://github.com/sastraxi/i2s-faultline-lv2)
 
 add_library(i2s_faultline MODULE src/i2s_faultline_lv2.cpp src/i2s_faultline.h src/flush_denormals.h)
 target_compile_definitions(i2s_faultline PRIVATE PLUGIN_URI="${PLUGIN_ID}")
