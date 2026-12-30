@@ -4,7 +4,7 @@ An LV2 distortion that puts a spike wherever your signal crosses zero, borrowed 
 
 ![The I²S Faultline pedal](resources/modgui/screenshot.png)
 
-**Draft: not released yet, or tried on a pedal.**
+**Draft: not released yet.** It's been played through on a Pi 5, and nothing else so far.
 
 The spikes follow the pitch you play. Turn up Gain and they grow out of your loudest playing first, then spread to everything else. After that, quiet notes break up more than loud ones, the opposite of most distortions. Mono in, mono out.
 
@@ -19,8 +19,8 @@ Curious how it works? See [ALGORITHM.md](ALGORITHM.md).
 
 There's one more, **Ramp**, tucked away in the pedal's settings in mod-ui. It picks how spikes come in over the first 6 dB of Gain, and does nothing above that.
 
-- **Gate Opens**: the Gate starts high and comes down. The default.
-- **Big Swings First**: a crossing needs a loud enough swing before it to spike.
+- **Gate Opens**: the Gate starts high and comes down.
+- **Big Swings First**: a crossing needs a loud enough swing before it to spike. The default.
 - **Tips Inward**: spikes start near the peaks of the wave and move in to the zero crossings.
 
 Three presets come with it: Broken Fuzz, Wide Pulse and The Real Fault. That last one is loud and harsh, so turn down first.

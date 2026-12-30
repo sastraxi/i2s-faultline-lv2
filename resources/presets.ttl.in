@@ -20,7 +20,7 @@
 		pset:value 5000.0;
 	], [
 		lv2:symbol "ramp";
-		pset:value 0;
+		pset:value 1;
 	].
 
 <@PLUGIN_ID@#wide-pulse>
@@ -41,7 +41,7 @@
 		pset:value 3500.0;
 	], [
 		lv2:symbol "ramp";
-		pset:value 0;
+		pset:value 1;
 	].
 
 <@PLUGIN_ID@#the-real-fault>
@@ -62,5 +62,5 @@
 		pset:value 20000.0;
 	], [
 		lv2:symbol "ramp";
-		pset:value 0;
+		pset:value 1;
 	].

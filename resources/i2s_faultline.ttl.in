@@ -88,7 +88,7 @@ Turn up Gain and the spikes grow out of your loudest playing first. Once they ar
 		lv2:symbol "ramp";
 		lv2:name "Ramp";
 		rdfs:comment "How spikes come in over the first 6 dB of Gain. No difference above that.";
-		lv2:default 0;
+		lv2:default 1;
 		lv2:minimum 0;
 		lv2:maximum 2;
 		lv2:portProperty lv2:integer, lv2:enumeration;
