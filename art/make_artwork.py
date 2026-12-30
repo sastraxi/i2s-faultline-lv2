@@ -1,4 +1,4 @@
-"""Pedal artwork: Parametric Amp's face plate without its model row, with two more knob wells.
+"""Pedal artwork: Parametric Amp's face plate, resized, with its model row emptied for the bypass switch.
 
 Usage: python3 art/make_artwork.py <Comfortaa-Light.ttf>   (mod-ui ships it in html/fonts/comforta)
 Needs Pillow and numpy.
@@ -11,6 +11,10 @@ HERE = pathlib.Path(__file__).resolve().parent
 src, dst, font = str(HERE / "original"), str(HERE.parent / "resources/modgui"), sys.argv[1]
 HUE = 30 / 360          # amber, as on Parametric Amp; the original accents are blue
 GREY_S = .09
+# All in background pixels, two to a CSS pixel.
+CUTS = ((64, 150, 16), (396, 725, 60), (971, 1057, 16))  # columns taken out of the original plate, and how far each join fades
+GROW = ((424, 236), (450, 20))  # rows added, each above an original row
+KNOBS = ((157, 311), (463, 311), (157, 559), (463, 559))  # centres on the finished plate
 
 def rehue(im):
     """Every pixel takes HUE, so greys turn faintly warm and the accents turn amber."""
@@ -48,9 +52,6 @@ fill = np.vstack([above[::-1], np.roll(below, 211, 1), np.roll(above, 397, 1)])[
 letters = Image.fromarray(((np.abs(rgb[TOP:BOT, TX0:TX1] - smooth).max(-1) > 9) * 255).astype("uint8"))
 letters = letters.filter(ImageFilter.MedianFilter(3)).filter(ImageFilter.MaxFilter(9)).filter(ImageFilter.GaussianBlur(1.2))
 patch(face, (TX0, TOP), smooth + fill, letters)
-f = ImageFont.truetype(font, 46); txt = " ".join("STALE SIGN").replace("   ", "     ")
-d = ImageDraw.Draw(face); x = (W - d.textlength(txt, font=f)) / 2
-d.text((x, 78), txt, font=f, fill=(5, 5, 6)); d.text((x + 1, 80), txt, font=f, fill=(205, 207, 212))
 
 # Model row: cover its icon and its window the same way, keeping the plate's corners and lower edge.
 for x0, x1, top, bot, below in ((30, 132, 452, 508, (508, 514)), (140, 992, 448, 523, (522, 524))):
@@ -61,27 +62,41 @@ for x0, x1, top, bot, below in ((30, 132, 452, 508, (508, 514)), (140, 992, 448,
     hide = Image.new("L", (x1 - x0, bot - top), 0); ImageDraw.Draw(hide).rectangle((4, 3, x1 - x0 - 5, bot - top - (4 if x1 < 200 else 1)), fill=255)
     patch(face, (x0, top), smooth + fill, hide.filter(ImageFilter.GaussianBlur(1.5)))
 
-# Wells: the outer two are the original's; the inner two repeat them, less the plate they sit on.
-R, INNER = 85, 208
-yy, xx = np.mgrid[0:2 * R, 0:2 * R]; r = np.hypot(xx - R + .5, yy - R + .5)
+# Wells: lift one off, less the plate it sits on, and fill in the plate where the two were.
+R, CY = 92, 311; yy, xx = np.mgrid[0:2 * R, 0:2 * R]; r = np.hypot(xx - R + .5, yy - R + .5)
 soft = Image.fromarray((np.clip((R - r) / 14, 0, 1) * 255).astype("uint8"))
-v, h = np.linspace(0, 1, 2 * R)[:, None, None], np.linspace(0, 1, 2 * R)[None, :, None]
-for cx, to in ((147, 147 + INNER), (978, 978 - INNER)):
-    y0 = 311 - R; well = rgb[y0:y0 + 2 * R, cx - R:cx + R]; plate = blur(rgb, 6)[y0:y0 + 2 * R, to - R:to + R]
-    edge = lambda a: a.mean(0, keepdims=True)
-    around = edge(well[:4]).mean(1, keepdims=True) * (1 - v) + edge(well[-4:]).mean(1, keepdims=True) * v
-    lit = plate + (blur(well, .3) - around)
-    fill = np.where((r < 57)[..., None], well, lit)
-    patch(face, (to - R, y0), fill, soft)
+u = np.linspace(0, 1, 2 * R)[:, None, None]; grey = lambda a: a.mean((0, 1))
+well = rgb[CY - R:CY + R, 978 - R:978 + R]
+light = blur(well, .3) - (grey(well[:4, 40:-40]) * (1 - u) + grey(well[-4:, 40:-40]) * u)
+hole = Image.new("L", (2 * R, 2 * R), 0); ImageDraw.Draw(hole).rectangle((0, 5, 2 * R, 2 * R - 6), fill=255); hole = hole.filter(ImageFilter.GaussianBlur(2))
+for cx in (147, 978):
+    x0, x1 = cx - R, cx + R
+    smooth = shade(CY - R - 8, CY - R, x0, x1) * (1 - u) + shade(CY + R, CY + R + 8, x0, x1) * u
+    patch(face, (x0, CY - R), smooth + grain(CY - R, CY + R, 470, 470 + 2 * R), hole)
 
-# Close up the plate where the model row's seam was, easing out the change in shade across it.
-CUT, JOIN = 424, 446; H = CUT + B.size[1] - JOIN
-fa = np.asarray(face).astype(float).copy(); X0, X1 = 20, W - 20
-step = (fa[CUT - 6:CUT, X0:X1, :3].mean(0) - fa[JOIN:JOIN + 6, X0:X1, :3].mean(0)); k = np.hanning(61); k /= k.sum()
-step = np.stack([np.convolve(np.pad(step[:, c], 30, "edge"), k, "valid") for c in range(3)], -1)
-fa[JOIN:JOIN + 60, X0:X1, :3] += step * ((1 + np.cos(np.linspace(0, np.pi, 60))) / 2)[:, None, None]
-face = Image.fromarray(np.clip(fa, 0, 255).round().astype("uint8"), "RGBA")
-plate = Image.new("RGBA", (W, H)); plate.paste(face.crop((0, 0, W, CUT)), (0, 0)); plate.paste(face.crop((0, JOIN, W, B.size[1])), (0, CUT))
+# Resize the plate where it is plain, fading across each cut.
+a = np.asarray(face).astype(float)
+for x0, x1, fade in reversed(CUTS):
+    k = np.linspace(0, 1, 2 * fade)[None, :, None]
+    a = np.hstack([a[:, :x0 - fade], a[:, x0 - fade:x0 + fade] * (1 - k) + a[:, x1 - fade:x1 + fade] * k, a[:, x1 + fade:]])
+speck = grain(190, 400, 280, 840); speck = np.vstack([speck, speck[::-1]]); speck = np.hstack([speck, speck[:, ::-1]])
+def even(rows):
+    """One row's shade: the rims at either end as they are, the plate between them without its grain."""
+    line = rows.mean(0); k = np.hanning(63)[1:-1]; k /= k.sum()
+    for c in range(3): line[24:-24, c] = np.convolve(np.pad(line[24:-24, c], 30, "edge"), k, "valid")
+    return line
+for y, n in reversed(GROW):
+    k = np.linspace(0, 1, n)[:, None, None]; rows = even(a[y - 6:y]) * (1 - k) + even(a[y:y + 6]) * k
+    rows[:, 24:-24, :3] += speck[:n, :a.shape[1] - 48]
+    a = np.vstack([a[:y], rows, a[y:]])
+H, W = a.shape[:2]; plate = np.clip(a, 0, 255); metal = blur(plate[..., :3], 6)
+for cx, cy in KNOBS:
+    box = np.s_[cy - R:cy + R, cx - R:cx + R]; k = np.asarray(soft)[..., None] / 255
+    plate[box][..., :3] = plate[box][..., :3] * (1 - k) + np.where((r < 57)[..., None], well, metal[box] + light) * k
+face = Image.fromarray(np.clip(plate, 0, 255).round().astype("uint8"), "RGBA")
+f = ImageFont.truetype(font, 46); txt = " ".join("STALE SIGN").replace("   ", "     ")
+d = ImageDraw.Draw(face); x = (W - d.textlength(txt, font=f)) / 2
+d.text((x, 78), txt, font=f, fill=(5, 5, 6)); d.text((x + 1, 80), txt, font=f, fill=(205, 207, 212))
 # Chassis: the black of the notches, with their grain. It gives the plate smooth corners.
 notch = B.crop((325, 8, 795, 34)); tile = Image.new("RGBA", (W, H))
 for j, y in enumerate(range(0, H, 26)):
@@ -89,7 +104,7 @@ for j, y in enumerate(range(0, H, 26)):
         n = notch.transpose(Image.FLIP_LEFT_RIGHT) if i % 2 else notch
         tile.paste(n.transpose(Image.FLIP_TOP_BOTTOM) if j % 2 else n, (x, y))
 S = 4; m = Image.new("L", (W * S, H * S), 0); ImageDraw.Draw(m).rounded_rectangle((0, 0, W * S - 1, H * S - 1), 78 * S, fill=255)
-out = Image.alpha_composite(tile, plate); out.putalpha(m.resize((W, H), Image.LANCZOS))
+out = Image.alpha_composite(tile, face); out.putalpha(m.resize((W, H), Image.LANCZOS))
 rehue(out).save(dst + "/background.png")
 rehue(Image.open(src + "/knob.png")).save(dst + "/knob.png")
 

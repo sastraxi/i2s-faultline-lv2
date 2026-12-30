@@ -37,7 +37,7 @@ Add `--screenshots` to the last one after any change to the pedal, to update its
 - **The plugin ID and port symbols are permanent once released.** Saved boards refer to them. The ID is set once, in `CMakeLists.txt`.
 - **Port order in the TTL is the order of `Port` in `stale_sign_lv2.cpp`.** Add ports at the end of both.
 - **Bypass belongs to the host.** mod-host copies input to output and feeds the plugin silence, so there is no bypass port.
-- **It is one of a set with Parametric Amp.** Keep its plate, knobs, lettering and colour the same; simpler means fewer things, not a new look.
+- **It is one of a set with Parametric Amp.** Keep its plate, knobs, lettering, colour and height the same; simpler means fewer things, not a new look.
 - **Styles in mod-ui are global.** Scope every rule under `.mod-pedal-stale-sign`, or it will restyle other plugins.
 - **Don't edit generated images.** Change `art/make_artwork.py` and run it.
 - **CPU claims need a Pi.** Say which one you measured on.
