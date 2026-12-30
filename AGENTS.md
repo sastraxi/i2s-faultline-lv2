@@ -1,4 +1,4 @@
-# Stale Sign
+# I2S Faultline
 
 An LV2 distortion for guitar pedals. It recreates a codec fault in which every sample carried the sign of the one before it. Small C++ that runs inside mod-host on a Raspberry Pi 3, 4 or 5, plus the pedal the player sees in mod-ui.
 
@@ -8,7 +8,7 @@ An LV2 distortion for guitar pedals. It recreates a codec fault in which every s
 
 ```bash
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
-cmake --build build                              # writes build/stale_sign.lv2
+cmake --build build                              # writes build/i2s_faultline.lv2
 ctest --test-dir build --output-on-failure
 ./build/bench                                    # time per sample, on this machine only
 python3 art/make_artwork.py <mod-ui>/html/fonts/comforta/Comfortaa-Light.ttf
@@ -21,8 +21,8 @@ Add `--screenshots` to the last one after any change to the pedal, to update its
 
 | Path | What |
 | --- | --- |
-| `src/stale_sign.h` | The whole effect: DC filter, held sign, tone, limiter |
-| `src/stale_sign_lv2.cpp` | LV2 entry points |
+| `src/i2s_faultline.h` | The whole effect: DC filter, held sign, tone, limiter |
+| `src/i2s_faultline_lv2.cpp` | LV2 entry points |
 | `tests/` | The test CTest runs, and a benchmark |
 | `resources/*.ttl.in` | What hosts read: ports, presets, plugin ID. CMake fills them in |
 | `resources/modgui/` | The pedal in mod-ui. It needs no script |
@@ -35,10 +35,10 @@ Add `--screenshots` to the last one after any change to the pedal, to update its
 - **Add no latency.** Only past signs are stored, never audio.
 - **Spike 1, Lag 1, Gate off and Tone open is the real fault.** A test holds it to the exact formula.
 - **The plugin ID and port symbols are permanent once released.** Saved boards refer to them. The ID is set once, in `CMakeLists.txt`.
-- **Port order in the TTL is the order of `Port` in `stale_sign_lv2.cpp`.** Add ports at the end of both.
+- **Port order in the TTL is the order of `Port` in `i2s_faultline_lv2.cpp`.** Add ports at the end of both.
 - **Bypass belongs to the host.** mod-host copies input to output and feeds the plugin silence, so there is no bypass port.
-- **It is one of a set with Parametric Amp.** Keep its plate, knobs, lettering, colour and height the same; simpler means fewer things, not a new look.
-- **Styles in mod-ui are global.** Scope every rule under `.mod-pedal-stale-sign`, or it will restyle other plugins.
+- **It is one of a set with Parametric Amp.** Keep its plate shape and height, knobs, switch and lettering the same. Only the colder brushed plate and the red accent are its own.
+- **Styles in mod-ui are global.** Scope every rule under `.mod-pedal-i2s-faultline`, or it will restyle other plugins.
 - **Don't edit generated images.** Change `art/make_artwork.py` and run it.
 - **CPU claims need a Pi.** Say which one you measured on.
 

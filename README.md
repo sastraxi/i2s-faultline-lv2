@@ -1,8 +1,8 @@
-# Stale Sign
+# I2S Faultline
 
 An LV2 distortion that recreates a real fault in a pi-Stomp's audio codec. Each sample arrived with the sign of the sample before it, so every zero crossing became a spike. Made for [pi-Stomp](https://github.com/TreeFallSound/pi-stomp), as a companion to [Parametric Amp](https://github.com/sastraxi/parametric-amp-lv2).
 
-![The Stale Sign pedal](resources/modgui/screenshot.png)
+![The I2S Faultline pedal](resources/modgui/screenshot.png)
 
 **Draft: it has not been released, or tried on a pedal.**
 
@@ -27,7 +27,7 @@ cmake --build build
 ctest --test-dir build --output-on-failure
 ```
 
-Copy `build/stale_sign.lv2` to `~/.lv2`.
+Copy `build/i2s_faultline.lv2` to `~/.lv2`.
 
 ## License
 

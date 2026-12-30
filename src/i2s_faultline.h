@@ -5,7 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 
-namespace StaleSign {
+namespace I2sFaultline {
 	constexpr float kGateOffDb = -90.0f;
 	constexpr float kToneOpenHz = 20000.0f;
 

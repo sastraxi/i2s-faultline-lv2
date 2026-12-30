@@ -1,4 +1,4 @@
-// Usage: stale_sign_test <plugin binary>. The last checks run the built plugin as a host would.
+// Usage: i2s_faultline_test <plugin binary>. The last checks run the built plugin as a host would.
 #include <cmath>
 #include <cstdio>
 #include <limits>
@@ -8,7 +8,7 @@
 #include <dlfcn.h>
 #include <lv2/core/lv2.h>
 
-#include "stale_sign.h"
+#include "i2s_faultline.h"
 
 using Signal = std::vector<float>;
 
@@ -46,7 +46,7 @@ namespace {
 
 	Signal process(const Signal& in, double rate, float spike, float lag, float gate, float tone)
 	{
-		StaleSign::Processor p(rate);
+		I2sFaultline::Processor p(rate);
 		p.setControls(spike, lag, gate, tone);
 		Signal out(in.size());
 		p.process(in.data(), out.data(), in.size());
@@ -55,7 +55,7 @@ namespace {
 
 	Signal dcBlocked(const Signal& in, double rate)
 	{
-		StaleSign::DcBlocker block;
+		I2sFaultline::DcBlocker block;
 		block.setRate(rate);
 		Signal out(in.size());
 		for (size_t i = 0; i < in.size(); i++)
@@ -65,7 +65,7 @@ namespace {
 
 	size_t countSpikes(const Signal& in, float gate, unsigned lag)
 	{
-		StaleSign::HeldSign sign;
+		I2sFaultline::HeldSign sign;
 		size_t count = 0;
 		for (float x : in)
 			count += sign.next(x, gate, lag) != 0;
@@ -96,7 +96,7 @@ namespace {
 		in.push_back(0.0f);
 		in.push_back(-0.0f);
 
-		StaleSign::HeldSign sign;
+		I2sFaultline::HeldSign sign;
 		bool exact = true, previous = false;
 		size_t crossings = 0;
 		for (float x : in)
@@ -116,7 +116,7 @@ namespace {
 		bool pulses = true;
 		for (unsigned lag : { 1u, 6u, 64u })
 		{
-			StaleSign::HeldSign sign;
+			I2sFaultline::HeldSign sign;
 			for (int i = 0; i < 100; i++)
 				sign.next(0.5f, 0, lag);
 			for (unsigned i = 0; i < 100; i++)
@@ -130,7 +130,7 @@ namespace {
 		bool delayed = true;
 		for (unsigned lag : { 1u, 64u })
 		{
-			StaleSign::HeldSign sign;
+			I2sFaultline::HeldSign sign;
 			for (size_t i = 0; i < in.size(); i++)
 			{
 				const int old = i >= lag && in[i - lag] < 0;
@@ -160,9 +160,9 @@ namespace {
 		check(process(in, rate, 0, 6, -54, 20000) == blocked, "Spike 0 with Tone open changes nothing past the DC filter", rate);
 
 		Signal fault(in.size());
-		StaleSign::HeldSign sign;
+		I2sFaultline::HeldSign sign;
 		for (size_t i = 0; i < in.size(); i++)
-			fault[i] = StaleSign::softLimit(blocked[i] + sign.next(blocked[i], 0, 1));
+			fault[i] = I2sFaultline::softLimit(blocked[i] + sign.next(blocked[i], 0, 1));
 		check(process(in, rate, 1, 1, -90, 20000) == fault, "The Real Fault adds nothing else but the limiter", rate);
 
 		const auto gain = [&](double hz, float tone) {
@@ -198,7 +198,7 @@ namespace {
 			bounded &= safe(process(noise(1, 5000), 48000, v, v, v, v));
 		check(bounded, "Bad knob values are safe");
 
-		StaleSign::Processor turned(48000), still(48000);
+		I2sFaultline::Processor turned(48000), still(48000);
 		const Signal silence(10, 0.0f), low(64, -0.5f);
 		Signal out(64), clean(64);
 		turned.setControls(0, 64, -90, 20000);

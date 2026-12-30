@@ -8,7 +8,7 @@
 
 <@PLUGIN_ID@>
 	a lv2:Plugin, lv2:DistortionPlugin, doap:Project;
-	doap:name "Stale Sign";
+	doap:name "I2S FAULTLINE";
 	lv2:project <@PLUGIN_ID@>;
 	lv2:minorVersion @PROJECT_VERSION_MINOR@;
 	lv2:microVersion @PROJECT_VERSION_PATCH@;

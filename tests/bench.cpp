@@ -5,7 +5,7 @@
 #include <vector>
 
 #include "flush_denormals.h"
-#include "stale_sign.h"
+#include "i2s_faultline.h"
 
 int main()
 {
@@ -19,7 +19,7 @@ int main()
 
 	for (bool moving : { false, true })
 	{
-		StaleSign::Processor processor(48000);
+		I2sFaultline::Processor processor(48000);
 		float sum = 0, worst = 0;
 		const auto start = std::chrono::steady_clock::now();
 

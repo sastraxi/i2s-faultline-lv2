@@ -1,4 +1,4 @@
-"""Pedal artwork: Parametric Amp's face plate, resized, with its model row emptied for the bypass switch.
+"""Pedal artwork: Parametric Amp's face plate, resized, with its model row emptied for the bypass switch, in brushed metal with a red accent.
 
 Usage: python3 art/make_artwork.py <Comfortaa-Light.ttf>   (mod-ui ships it in html/fonts/comforta)
 Needs Pillow and numpy.
@@ -9,15 +9,16 @@ import numpy as np
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 HERE = pathlib.Path(__file__).resolve().parent
 src, dst, font = str(HERE / "original"), str(HERE.parent / "resources/modgui"), sys.argv[1]
-HUE = 30 / 360          # amber, as on Parametric Amp; the original accents are blue
-GREY_S = .09
+HUE = 358 / 360         # red; the original accents are blue
+GREY_HUE, GREY_S = 205 / 360, .10  # colder than Parametric Amp
+LIFT, BRUSH = 1.45, .075  # plate brightness, and how strongly it is brushed
 # All in background pixels, two to a CSS pixel.
-CUTS = ((64, 150, 16), (396, 725, 60), (971, 1057, 16))  # columns taken out of the original plate, and how far each join fades
+CUTS = ((64, 150, 16), (436, 685, 60), (971, 1057, 16))  # columns taken out of the original plate, and how far each join fades
 GROW = ((424, 236), (450, 20))  # rows added, each above an original row
-KNOBS = ((157, 311), (463, 311), (157, 559), (463, 559))  # centres on the finished plate
+KNOBS = ((176, 311), (524, 311), (176, 559), (524, 559))  # centres on the finished plate
 
 def rehue(im):
-    """Every pixel takes HUE, so greys turn faintly warm and the accents turn amber."""
+    """Accents take HUE, and greys a faint tint of GREY_HUE."""
     a = np.asarray(im.convert("RGBA")).astype(float) / 255; rgb = a[..., :3]
     v = rgb.max(-1); s = np.where(v > 0, (v - rgb.min(-1)) / np.maximum(v, 1e-6), 0)
     # Greys get one even tint, and their brightness from all three channels: the source image's
@@ -25,9 +26,19 @@ def rehue(im):
     accent = np.clip((s - .2) / .2, 0, 1) * np.clip((v - .08) / .08, 0, 1)
     v = v * accent + np.minimum(rgb @ (.299, .587, .114) * 1.07, 1) * (1 - accent); s = s * accent + GREY_S * (1 - accent)
     v, s = np.clip(v, 0, 1), np.clip(s, 0, 1)
-    h = HUE * 6; x = h if h < 1 else 2 - h
-    out = np.stack([v, v * (1 - s * (1 - x)), v * (1 - s), a[..., 3]], -1)
+    colour = lambda hue: np.array([np.clip(abs((hue * 6 + n) % 6 - 3) - 1, 0, 1) for n in (0, 4, 2)])
+    base = colour(HUE) * accent[..., None] + colour(GREY_HUE) * (1 - accent[..., None])
+    out = np.dstack([v[..., None] * (1 - s[..., None] * (1 - base)), a[..., 3]])
     return Image.fromarray((out * 255).round().astype("uint8"), "RGBA")
+
+def brush(im):
+    """Brushed metal: brighter, with fine streaks along the plate. Black stays black, so the notches and wells keep their depth."""
+    a = np.asarray(im).astype(float); rows, cols = a.shape[:2]
+    noise = np.random.default_rng(3).normal(size=(rows, cols + 400)); run = np.cumsum(noise, 1)
+    streak = sum((run[:, n:] - run[:, :-n])[:, :cols] / n ** .5 * w for n, w in ((40, .4), (160, .6)))
+    light = a[..., :3].mean(-1); metal = np.clip((light - 12) / 10, 0, 1) * np.clip((130 - light) / 60, 0, 1)
+    a[..., :3] *= (1 + metal * (LIFT * (1 + BRUSH * streak) - 1))[..., None]
+    return Image.fromarray(np.clip(a, 0, 255).round().astype("uint8"), "RGBA")
 
 B = Image.open(src + "/background.png").convert("RGBA"); W = B.size[0]
 rgb = np.asarray(B.convert("RGB")).astype(float)
@@ -94,7 +105,7 @@ for cx, cy in KNOBS:
     box = np.s_[cy - R:cy + R, cx - R:cx + R]; k = np.asarray(soft)[..., None] / 255
     plate[box][..., :3] = plate[box][..., :3] * (1 - k) + np.where((r < 57)[..., None], well, metal[box] + light) * k
 face = Image.fromarray(np.clip(plate, 0, 255).round().astype("uint8"), "RGBA")
-f = ImageFont.truetype(font, 46); txt = " ".join("STALE SIGN").replace("   ", "     ")
+f = ImageFont.truetype(font, 46); txt = " ".join("I2S FAULTLINE").replace("   ", "     ")
 d = ImageDraw.Draw(face); x = (W - d.textlength(txt, font=f)) / 2
 d.text((x, 78), txt, font=f, fill=(5, 5, 6)); d.text((x + 1, 80), txt, font=f, fill=(205, 207, 212))
 # Chassis: the black of the notches, with their grain. It gives the plate smooth corners.
@@ -105,7 +116,7 @@ for j, y in enumerate(range(0, H, 26)):
         tile.paste(n.transpose(Image.FLIP_TOP_BOTTOM) if j % 2 else n, (x, y))
 S = 4; m = Image.new("L", (W * S, H * S), 0); ImageDraw.Draw(m).rounded_rectangle((0, 0, W * S - 1, H * S - 1), 78 * S, fill=255)
 out = Image.alpha_composite(tile, face); out.putalpha(m.resize((W, H), Image.LANCZOS))
-rehue(out).save(dst + "/background.png")
+rehue(brush(out)).save(dst + "/background.png")
 rehue(Image.open(src + "/knob.png")).save(dst + "/knob.png")
 
 # Switch. Its bevel, rim and ball gap are measured from the original bypass switch.

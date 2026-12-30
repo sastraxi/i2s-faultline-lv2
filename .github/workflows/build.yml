@@ -29,11 +29,11 @@ jobs:
       run: ctest --test-dir build --output-on-failure
 
     - name: Validate TTL
-      run: sord_validate $(find /usr/lib/lv2 -name '*.ttl') build/stale_sign.lv2/{manifest,presets,stale_sign}.ttl
+      run: sord_validate $(find /usr/lib/lv2 -name '*.ttl') build/i2s_faultline.lv2/{manifest,presets,i2s_faultline}.ttl
       shell: bash
 
     - name: Upload binary
       uses: actions/upload-artifact@v4
       with:
-        name: stale_sign.lv2-linux-${{matrix.arch}}
-        path: build/stale_sign.lv2
+        name: i2s_faultline.lv2-linux-${{matrix.arch}}
+        path: build/i2s_faultline.lv2

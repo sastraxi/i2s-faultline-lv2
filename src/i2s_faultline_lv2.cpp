@@ -3,7 +3,7 @@
 #include <lv2/core/lv2.h>
 
 #include "flush_denormals.h"
-#include "stale_sign.h"
+#include "i2s_faultline.h"
 
 namespace {
 	// Same order as the TTL.
@@ -13,7 +13,7 @@ namespace {
 	{
 		explicit Plugin(double rate) : processor(rate) {}
 
-		StaleSign::Processor processor;
+		I2sFaultline::Processor processor;
 		void* ports[kPortCount] = {};
 
 		float control(Port port) const { return *static_cast<const float*>(ports[port]); }

@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.10)
 
-project(StaleSignLv2 VERSION 0.1.0 LANGUAGES CXX)
+project(I2sFaultlineLv2 VERSION 0.1.0 LANGUAGES CXX)
 
 set(LIB_INSTALL_DIR ${CMAKE_INSTALL_PREFIX}/lib CACHE PATH "The library install dir (default: lib)")
 
@@ -18,35 +18,35 @@ set(CMAKE_VISIBILITY_INLINES_HIDDEN ON)
 add_compile_options(-Wall -Wextra -Wpedantic -Wshadow -Wconversion)
 
 # Saved pedalboards refer to this ID: never change it after a release.
-set(PLUGIN_ID https://github.com/TreeFallSound/stale-sign-lv2)
+set(PLUGIN_ID https://github.com/TreeFallSound/i2s-faultline-lv2)
 
-add_library(stale_sign MODULE src/stale_sign_lv2.cpp src/stale_sign.h src/flush_denormals.h)
-target_compile_definitions(stale_sign PRIVATE PLUGIN_URI="${PLUGIN_ID}")
-target_include_directories(stale_sign SYSTEM PRIVATE deps/lv2/include)
-set_target_properties(stale_sign PROPERTIES PREFIX "")
+add_library(i2s_faultline MODULE src/i2s_faultline_lv2.cpp src/i2s_faultline.h src/flush_denormals.h)
+target_compile_definitions(i2s_faultline PRIVATE PLUGIN_URI="${PLUGIN_ID}")
+target_include_directories(i2s_faultline SYSTEM PRIVATE deps/lv2/include)
+set_target_properties(i2s_faultline PROPERTIES PREFIX "")
 
-# create stale_sign.lv2
+# create i2s_faultline.lv2
 add_custom_target(copy_binaries ALL
-	${CMAKE_COMMAND} -E copy "$<TARGET_FILE:stale_sign>" ${CMAKE_BINARY_DIR}/stale_sign.lv2/
-	DEPENDS stale_sign
+	${CMAKE_COMMAND} -E copy "$<TARGET_FILE:i2s_faultline>" ${CMAKE_BINARY_DIR}/i2s_faultline.lv2/
+	DEPENDS i2s_faultline
 )
 
-file(COPY resources/modgui DESTINATION ${CMAKE_BINARY_DIR}/stale_sign.lv2)
+file(COPY resources/modgui DESTINATION ${CMAKE_BINARY_DIR}/i2s_faultline.lv2)
 
-foreach (ttl manifest modgui presets stale_sign)
-	configure_file(resources/${ttl}.ttl.in ${CMAKE_BINARY_DIR}/stale_sign.lv2/${ttl}.ttl @ONLY)
+foreach (ttl manifest modgui presets i2s_faultline)
+	configure_file(resources/${ttl}.ttl.in ${CMAKE_BINARY_DIR}/i2s_faultline.lv2/${ttl}.ttl @ONLY)
 endforeach()
 
-install(DIRECTORY ${CMAKE_BINARY_DIR}/stale_sign.lv2 DESTINATION ${LIB_INSTALL_DIR}/lv2)
+install(DIRECTORY ${CMAKE_BINARY_DIR}/i2s_faultline.lv2 DESTINATION ${LIB_INSTALL_DIR}/lv2)
 
 include(CTest)
 
 if (BUILD_TESTING)
-	add_executable(stale_sign_test tests/stale_sign_test.cpp)
-	target_include_directories(stale_sign_test PRIVATE src)
-	target_include_directories(stale_sign_test SYSTEM PRIVATE deps/lv2/include)
-	target_link_libraries(stale_sign_test PRIVATE ${CMAKE_DL_LIBS})
-	add_test(NAME stale_sign COMMAND stale_sign_test $<TARGET_FILE:stale_sign>)
+	add_executable(i2s_faultline_test tests/i2s_faultline_test.cpp)
+	target_include_directories(i2s_faultline_test PRIVATE src)
+	target_include_directories(i2s_faultline_test SYSTEM PRIVATE deps/lv2/include)
+	target_link_libraries(i2s_faultline_test PRIVATE ${CMAKE_DL_LIBS})
+	add_test(NAME i2s_faultline COMMAND i2s_faultline_test $<TARGET_FILE:i2s_faultline>)
 
 	add_executable(bench tests/bench.cpp)
 	target_include_directories(bench PRIVATE src)
