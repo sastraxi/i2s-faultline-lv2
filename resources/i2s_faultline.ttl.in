@@ -22,8 +22,8 @@
 	lv2:optionalFeature lv2:hardRTCapable;
 
 	rdfs:comment """
-A distortion that recreates a fault in a pi-Stomp's audio codec: each sample arrived with the sign of the one before it, so every zero crossing became a spike.
-Gain brings the spikes in from the loudest playing down. Once they are all there they stay the same size however softly you play, so quiet notes break up more than loud ones.
+A distortion that puts a spike wherever your signal crosses zero, borrowed from a real fault in a pi-Stomp's audio codec.
+Turn up Gain and the spikes grow out of your loudest playing first. Once they are all there, quiet notes break up more than loud ones.
 """;
 
 	lv2:port [
@@ -41,7 +41,7 @@ Gain brings the spikes in from the loudest playing down. Once they are all there
 		lv2:index 2;
 		lv2:symbol "gain";
 		lv2:name "Gain";
-		rdfs:comment "Up to 6 dB, brings spikes in, the loudest playing first. Past that, every zero crossing spikes and Gain makes the spikes taller. At 24 dB with a Lag of 1 they are full scale, as in the real fault.";
+		rdfs:comment "Up to 6 dB it brings in more spikes, loudest playing first. Past that it makes them taller. 24 dB with a Lag of 1 is the real fault, at full scale.";
 		lv2:default 12.0;
 		lv2:minimum 0.0;
 		lv2:maximum 24.0;
@@ -51,7 +51,7 @@ Gain brings the spikes in from the loudest playing down. Once they are all there
 		lv2:index 3;
 		lv2:symbol "lag";
 		lv2:name "Lag";
-		rdfs:comment "How long the old sign is held after a zero crossing. Longer turns clicks into pulses.";
+		rdfs:comment "How long each spike lasts. Turn it up and clicks become pulses.";
 		lv2:default 6;
 		lv2:minimum 1;
 		lv2:maximum 64;
@@ -62,7 +62,7 @@ Gain brings the spikes in from the loudest playing down. Once they are all there
 		lv2:index 4;
 		lv2:symbol "gate";
 		lv2:name "Gate";
-		rdfs:comment "Quieter signals than this do not cause spikes.";
+		rdfs:comment "Anything quieter than this won't spike.";
 		lv2:default -54.0;
 		lv2:minimum -90.0;
 		lv2:maximum -30.0;
@@ -76,7 +76,7 @@ Gain brings the spikes in from the loudest playing down. Once they are all there
 		lv2:index 5;
 		lv2:symbol "tone";
 		lv2:name "Tone";
-		rdfs:comment "Low-pass over the whole sound. Fully open at maximum.";
+		rdfs:comment "Takes the top off the whole sound. Fully up is open.";
 		lv2:default 5000.0;
 		lv2:minimum 500.0;
 		lv2:maximum 20000.0;
@@ -87,7 +87,7 @@ Gain brings the spikes in from the loudest playing down. Once they are all there
 		lv2:index 6;
 		lv2:symbol "ramp";
 		lv2:name "Ramp";
-		rdfs:comment "How spikes come in over the first 6 dB of Gain.";
+		rdfs:comment "How spikes come in over the first 6 dB of Gain. No difference above that.";
 		lv2:default 0;
 		lv2:minimum 0;
 		lv2:maximum 2;

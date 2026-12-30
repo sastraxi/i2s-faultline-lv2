@@ -8,7 +8,7 @@ permissions:
 
 jobs:
   build-linux:
-    name: Build Linux ${{matrix.arch}}
+    name: Linux ${{matrix.arch}}
     strategy:
       matrix:
         include:
@@ -19,7 +19,7 @@ jobs:
     steps:
     - uses: actions/checkout@v4
 
-    - name: Install tools
+    - name: Get the tools
       run: apt-get update && apt-get install -y --no-install-recommends cmake g++ make lv2-dev sordi
 
     - name: Build
@@ -28,11 +28,11 @@ jobs:
     - name: Test
       run: ctest --test-dir build --output-on-failure
 
-    - name: Validate TTL
+    - name: Check the TTL
       run: sord_validate $(find /usr/lib/lv2 -name '*.ttl') build/i2s_faultline.lv2/{manifest,presets,i2s_faultline}.ttl
       shell: bash
 
-    - name: Upload binary
+    - name: Upload the plugin
       uses: actions/upload-artifact@v4
       with:
         name: i2s_faultline.lv2-linux-${{matrix.arch}}

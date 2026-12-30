@@ -221,7 +221,7 @@ namespace {
 		check(bounded, "Bad knob values are safe");
 
 
-		// The height at the ends of the knob, against the numbers the sound was approved at.
+		// The height at the ends of the knob, against the numbers it was tuned with.
 		check(std::fabs(I2sFaultline::spikeHeight(24, 1) - 1.03f) < 0.01f && std::fabs(I2sFaultline::spikeHeight(21, 6) - 0.298f) < 0.002f
 			&& I2sFaultline::spikeHeight(0, 6) == 0, "Spikes are full scale at 24 dB and lag 1");
 	}
@@ -289,7 +289,7 @@ namespace {
 		check(right, "Big Swings First: a crossing answers to the swing before it, for its whole lag");
 	}
 
-	// Turning a knob or changing ramp may start or end spikes, but must add no step of its own.
+	// Turning a knob or changing ramp may start or end spikes, but mustn't add a click of its own.
 	void testNoClicks()
 	{
 		constexpr size_t count = 96000, block = 64;

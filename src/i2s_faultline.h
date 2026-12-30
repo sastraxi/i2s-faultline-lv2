@@ -14,7 +14,7 @@ namespace I2sFaultline {
 	// Below this gain, Gain chooses which crossings spike; above it, how tall every spike is.
 	constexpr float kAllSpikeDb = 6.0f;
 
-	// Split thresholds never quite become the real fault, so just before they meet it takes over.
+	// Tips Inward never quite becomes the real fault, so just before its thresholds meet, that takes over.
 	constexpr float kSplitEndDb = 5.89f;
 
 	// How the spikes come in. Same values as the TTL.
@@ -31,8 +31,8 @@ namespace I2sFaultline {
 		return value >= lo ? std::min(value, hi) : lo;
 	}
 
-	// Level in dBFS a crossing has to reach to spike, at a gain below kAllSpikeDb.
-	// Fitted by ear and measurement for a Gate of -54: smoother curves changed which crossings spike.
+	// How loud a crossing has to be to spike, in dBFS, at a gain below kAllSpikeDb.
+	// Tuned by ear for a Gate of -54. Neater curves changed which crossings spike.
 	inline float rampThresholdDb(Ramp ramp, float gainDb, float gateDb)
 	{
 		constexpr float fittedGateDb = -54.0f, startDb = -22.4f;
@@ -56,7 +56,7 @@ namespace I2sFaultline {
 		return gateDb + (fitted - fittedGateDb) / (startDb - fittedGateDb) * (startDb - gateDb);
 	}
 
-	// Loudness follows Gain, not Lag. At full gain and a lag of 1, spikes are full scale.
+	// Dividing by lag keeps the volume about the same as Lag changes. ALGORITHM.md has the rest.
 	inline float spikeHeight(float gainDb, unsigned lag)
 	{
 		const float fadeIn = std::min(gainDb / 0.25f, 1.0f);
@@ -257,7 +257,7 @@ namespace I2sFaultline {
 			}
 		}
 
-		// Every detector always runs, so that fading to another never starts from an old state.
+		// Every detector keeps running, so a fade to another never starts from an old state.
 		float next(float x, float smoothing)
 		{
 			if (height.moving())
@@ -343,7 +343,7 @@ namespace I2sFaultline {
 					lowPass.setCutoff(cutoff.value);
 				}
 
-				// Also catches NaN. Past +60 dBFS it is a broken input, not a loud one.
+				// Also catches NaN. Past +60 dBFS the input is broken, not loud.
 				const float input = std::fabs(in[i]) <= 1000.0f ? in[i] : 0.0f;
 				const float x = dcBlocker.next(input);
 				const float broken = x + spikes.next(x, smoothing);
