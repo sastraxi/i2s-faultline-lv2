@@ -1,4 +1,4 @@
-# I2S Faultline
+# I²S Faultline
 
 An LV2 distortion for guitar pedals. It recreates a codec fault in which every sample carried the sign of the one before it. Small C++ that runs inside mod-host on a Raspberry Pi 3, 4 or 5, plus the pedal the player sees in mod-ui.
 
@@ -11,7 +11,7 @@ cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build                              # writes build/i2s_faultline.lv2
 ctest --test-dir build --output-on-failure
 ./build/bench                                    # time per sample, on this machine only
-python3 art/make_artwork.py <mod-ui>/html/fonts/comforta/Comfortaa-Light.ttf
+python3 art/make_artwork.py <mod-ui>/html/fonts/comforta
 python3 art/render_preview.py <mod-ui>           # writes art/preview/shot.png; needs Google Chrome on macOS
 ```
 
@@ -37,7 +37,8 @@ Add `--screenshots` to the last one after any change to the pedal, to update its
 - **The plugin ID and port symbols are permanent once released.** Saved boards refer to them. The ID is set once, in `CMakeLists.txt`.
 - **Port order in the TTL is the order of `Port` in `i2s_faultline_lv2.cpp`.** Add ports at the end of both.
 - **Bypass belongs to the host.** mod-host copies input to output and feeds the plugin silence, so there is no bypass port.
-- **It is one of a set with Parametric Amp.** Keep its plate shape and height, knobs, switch and lettering the same. Only the colder brushed plate and the red accent are its own.
+- **The plugin's name is plain `I2S FAULTLINE`.** Only the plate and prose use ², because some hosts and LCD fonts lack it.
+- **It is one of a set with Parametric Amp.** Keep its plate shape and height, knobs, switch and typefaces the same. Only the colder brushed plate and the red accent are its own.
 - **Styles in mod-ui are global.** Scope every rule under `.mod-pedal-i2s-faultline`, or it will restyle other plugins.
 - **Don't edit generated images.** Change `art/make_artwork.py` and run it.
 - **CPU claims need a Pi.** Say which one you measured on.

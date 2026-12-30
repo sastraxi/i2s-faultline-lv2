@@ -1,6 +1,6 @@
 """Pedal artwork: Parametric Amp's face plate, resized, with its model row emptied for the bypass switch, in brushed metal with a red accent.
 
-Usage: python3 art/make_artwork.py <Comfortaa-Light.ttf>   (mod-ui ships it in html/fonts/comforta)
+Usage: python3 art/make_artwork.py <mod-ui>/html/fonts/comforta
 Needs Pillow and numpy.
 """
 import pathlib
@@ -13,9 +13,9 @@ HUE = 358 / 360         # red; the original accents are blue
 GREY_HUE, GREY_S = 205 / 360, .10  # colder than Parametric Amp
 LIFT, BRUSH = 1.45, .075  # plate brightness, and how strongly it is brushed
 # All in background pixels, two to a CSS pixel.
-CUTS = ((64, 150, 16), (436, 685, 60), (971, 1057, 16))  # columns taken out of the original plate, and how far each join fades
+CUTS = ((64, 150, 16), (376, 745, 50), (971, 1057, 16))  # columns taken out of the original plate, and how far each join fades
 GROW = ((424, 236), (450, 20))  # rows added, each above an original row
-KNOBS = ((176, 311), (524, 311), (176, 559), (524, 559))  # centres on the finished plate
+KNOBS = ((150, 311), (430, 311), (150, 559), (430, 559))  # centres on the finished plate
 
 def rehue(im):
     """Accents take HUE, and greys a faint tint of GREY_HUE."""
@@ -105,9 +105,16 @@ for cx, cy in KNOBS:
     box = np.s_[cy - R:cy + R, cx - R:cx + R]; k = np.asarray(soft)[..., None] / 255
     plate[box][..., :3] = plate[box][..., :3] * (1 - k) + np.where((r < 57)[..., None], well, metal[box] + light) * k
 face = Image.fromarray(np.clip(plate, 0, 255).round().astype("uint8"), "RGBA")
-f = ImageFont.truetype(font, 46); txt = " ".join("I2S FAULTLINE").replace("   ", "     ")
-d = ImageDraw.Draw(face); x = (W - d.textlength(txt, font=f)) / 2
-d.text((x, 78), txt, font=f, fill=(5, 5, 6)); d.text((x + 1, 80), txt, font=f, fill=(205, 207, 212))
+# Title: the superscript is cut from a heavier weight, or it would look thinner than the letters beside it.
+SIZE = 38
+light, regular = ImageFont.truetype(font + "/Comfortaa-Light.ttf", SIZE), ImageFont.truetype(font + "/Comfortaa-Regular.ttf", round(SIZE * .62))
+gap = light.getlength(" "); base = 103 - light.getbbox("I", anchor="ls")[1] / 2
+drop = regular.getbbox("2", anchor="ls")[1] - light.getbbox("I", anchor="ls")[1]
+runs = [("I", light, 0, gap * .7), ("2", regular, -drop, gap * .7), ("S", light, 0, gap * 4)] + [(c, light, 0, gap) for c in "FAULTLINE"]
+x = (W - sum(f.getlength(c) + after for c, f, _, after in runs) + gap) / 2; d = ImageDraw.Draw(face)
+for c, f, dy, after in runs:
+    d.text((x, base + dy), c, font=f, fill=(5, 5, 6), anchor="ls"); d.text((x + 1, base + dy + 2), c, font=f, fill=(205, 207, 212), anchor="ls")
+    x += f.getlength(c) + after
 # Chassis: the black of the notches, with their grain. It gives the plate smooth corners.
 notch = B.crop((325, 8, 795, 34)); tile = Image.new("RGBA", (W, H))
 for j, y in enumerate(range(0, H, 26)):
